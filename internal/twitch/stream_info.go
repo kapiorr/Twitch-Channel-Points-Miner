@@ -17,6 +17,8 @@ type streamInfoResult struct {
 	ViewersCount        int
 	CreatedAt           time.Time
 	WatchStreakComplete bool
+	// AchievementAt is when the watch streak was last earned on the channel (zero when unknown).
+	AchievementAt time.Time
 }
 
 func parseRFC3339Timestamp(value string) time.Time {
@@ -79,8 +81,8 @@ func (t *Client) streamInfo(streamer *domain.Streamer) (*streamInfoResult, error
 		return nil, err
 	}
 	if streamer.Settings.WatchStreak && streamer.ChannelID != "" {
-		achievementAt := t.rewardListAchievementAt(streamer.ChannelID)
-		result.WatchStreakComplete = currentStreamHasCompletedWatchStreak(result.CreatedAt, achievementAt)
+		result.AchievementAt = t.rewardListAchievementAt(streamer.ChannelID)
+		result.WatchStreakComplete = currentStreamHasCompletedWatchStreak(result.CreatedAt, result.AchievementAt)
 	}
 	return result, nil
 }

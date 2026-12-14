@@ -78,6 +78,9 @@ type Client struct {
 	// loginExpiredReported is set while an expired login has been reported
 	// and no request has worked since.
 	loginExpiredReported atomic.Bool
+	// streakOptOuts caches each channel's watch streak opt-out (see watch_streak_rewatch.go).
+	streakOptOutMu sync.Mutex
+	streakOptOuts  map[string]streakOptOut
 }
 
 // clientParts is everything a Client is built from: who it is, and how it
