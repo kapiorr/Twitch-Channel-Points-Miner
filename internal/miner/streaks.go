@@ -82,6 +82,10 @@ func (m *Miner) shouldPrioritizeStreak(streamer *domain.Streamer, now time.Time)
 	if streakCooldownBlocksCurrentStream(streamer, now) {
 		return false
 	}
+	if streamer.ChannelPointsDisabled {
+		// A watch streak earns channel points; with them turned off it is not worth a watch slot.
+		return false
+	}
 	// Keep streak priority long enough for Twitch to issue the streak check (typically ~15 minutes).
 	return streamer.Stream.MinuteWatched < m.streakPriorityLimit(now)
 }

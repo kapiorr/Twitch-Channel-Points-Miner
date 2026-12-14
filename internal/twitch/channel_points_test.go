@@ -280,3 +280,45 @@ func TestClient_LoadChannelPointsContext(t *testing.T) {
 		}
 	})
 }
+
+func TestClient_LoadChannelPointsContextDisabledPoints(t *testing.T) {
+	answer := func(isEnabled string) string {
+		settings := `{"goals":[]}`
+		if isEnabled != "" {
+			settings = `{"goals":[],"isEnabled":` + isEnabled + `}`
+		}
+		return `{"data":{"community":{"channel":{"self":{"communityPoints":{"balance":1500,"activeMultipliers":[],"availableClaim":null}},"communityPointsSettings":` + settings + `}}}}`
+	}
+	tests := []struct {
+		name      string
+		isEnabled string
+		before    bool
+		want      bool
+	}{
+		{"turned off", "false", false, true},
+		{"turned on", "true", false, false},
+		{"turned back on", "true", true, false},
+		{"Twitch leaves the field out", "", false, false},
+		{"Twitch leaves the field out after it was off", "", true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, fake := setup(t)
+			fake.twitch.answer("ChannelPointsContext", pointsVariables, ok(answer(tt.isEnabled)))
+			streamer := newStreamer()
+			streamer.ChannelPointsDisabled = tt.before
+
+			balance, err := client.LoadChannelPointsContext(streamer)
+
+			if err != nil {
+				t.Fatalf("LoadChannelPointsContext error = %v, want none", err)
+			}
+			if balance != 1500 || streamer.ChannelPoints != 1500 {
+				t.Errorf("balance = %d, streamer's points = %d, want 1500: the balance is never changed", balance, streamer.ChannelPoints)
+			}
+			if streamer.ChannelPointsDisabled != tt.want {
+				t.Errorf("ChannelPointsDisabled = %t, want %t", streamer.ChannelPointsDisabled, tt.want)
+			}
+		})
+	}
+}

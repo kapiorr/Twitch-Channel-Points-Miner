@@ -186,6 +186,7 @@ func TestMiner_shouldPrioritizeStreak(t *testing.T) {
 		},
 		{"watched just under 7 minutes", &domain.Streamer{Settings: watching, Stream: &domain.Stream{WatchStreakMissing: true, MinuteWatched: 6.99}}, true},
 		{"watched exactly 7 minutes", &domain.Streamer{Settings: watching, Stream: &domain.Stream{WatchStreakMissing: true, MinuteWatched: 7}}, false},
+		{"channel points turned off", &domain.Streamer{Settings: watching, ChannelPointsDisabled: true, Stream: &domain.Stream{WatchStreakMissing: true}}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

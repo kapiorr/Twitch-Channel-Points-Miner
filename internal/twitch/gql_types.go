@@ -21,7 +21,7 @@ type gqlChannelPointsContextResponse struct {
 				} `json:"self"`
 				CommunityPointsSettings struct {
 					Goals     json.RawMessage `json:"goals"`
-					IsEnabled bool            `json:"isEnabled"`
+					IsEnabled *bool           `json:"isEnabled"`
 				} `json:"communityPointsSettings"`
 			} `json:"channel"`
 		} `json:"community"`

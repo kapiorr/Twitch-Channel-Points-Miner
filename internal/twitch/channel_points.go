@@ -22,6 +22,17 @@ func (t *Client) LoadChannelPointsContext(streamer *domain.Streamer) (int, error
 	pointsData := channel.Self.CommunityPoints
 	balance := pointsData.Balance
 	streamer.ChannelPoints = balance
+	// Only an explicit isEnabled=false counts: a missing field must not switch streaks off everywhere.
+	enabled := channel.CommunityPointsSettings.IsEnabled
+	disabled := enabled != nil && !*enabled
+	if disabled != streamer.ChannelPointsDisabled {
+		if disabled {
+			t.debugf("channel points are disabled on %s", name)
+		} else {
+			t.debugf("channel points are enabled on %s", name)
+		}
+	}
+	streamer.ChannelPointsDisabled = disabled
 	if len(pointsData.ActiveMultipliers) > 0 {
 		streamer.ActiveMultipliers = pointsData.ActiveMultipliers
 	} else {

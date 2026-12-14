@@ -29,6 +29,10 @@ type Streamer struct {
 	History                      map[string]*HistoryEntry
 	HistoryMu                    sync.Mutex
 	CommunityGoals               map[string]*CommunityGoal `json:"-"`
+
+	// ChannelPointsDisabled is set when the channel has channel points turned off,
+	// so watching it for a watch streak earns nothing.
+	ChannelPointsDisabled bool `json:"-"`
 }
 
 type ActiveMultiplier struct {
