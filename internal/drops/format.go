@@ -141,6 +141,10 @@ func dropStatusLabel(status twitch.DropStatus) string {
 	if status.Claimed {
 		return "CLAIMED"
 	}
+	// The game account is not connected: the drop can not be received, however far it got.
+	if status.AccountNotConnected {
+		return "NOT_LINKED"
+	}
 	if status.Claimable || (status.RequiredValue > 0 && status.CurrentValue >= status.RequiredValue) {
 		return "CLAIMABLE"
 	}

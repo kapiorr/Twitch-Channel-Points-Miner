@@ -170,6 +170,21 @@ func TestFormatDropStatusLine(t *testing.T) {
 			"DROP_PROGRESS [#######-------------] 35% | Tanks / Summer / Token / example_streamer / 63m of 180m / remaining 117m / IN_PROGRESS",
 		},
 		{
+			"a finished drop for a game the account is not connected to",
+			twitch.DropStatus{RewardName: "Drop 1", CampaignName: "Festive Token Store #4", GameName: "World of Tanks", CurrentValue: 180, RequiredValue: 180, Claimable: true, AccountNotConnected: true},
+			"DROP_PROGRESS [####################] 100% | World of Tanks / Festive Token Store #4 / Drop 1 / unknown_streamer / 180m of 180m / remaining 0m / NOT_LINKED",
+		},
+		{
+			"a drop in progress for a game the account is not connected to",
+			twitch.DropStatus{RewardName: "Token", CampaignName: "Summer", GameName: "Tanks", ChannelName: "example_streamer", CurrentValue: 63, RequiredValue: 180, AccountNotConnected: true},
+			"DROP_PROGRESS [#######-------------] 35% | Tanks / Summer / Token / example_streamer / 63m of 180m / remaining 117m / NOT_LINKED",
+		},
+		{
+			"a claimed drop for a game the account is not connected to",
+			twitch.DropStatus{RewardName: "Token", CampaignName: "Summer", GameName: "Tanks", ChannelName: "example_streamer", CurrentValue: 180, RequiredValue: 180, Claimed: true, AccountNotConnected: true},
+			"DROP_PROGRESS [####################] 100% | Tanks / Summer / Token / example_streamer / 180m of 180m / remaining 0m / CLAIMED",
+		},
+		{
 			"a campaign named after its game",
 			twitch.DropStatus{RewardName: "Token", CampaignName: "Tanks", GameName: "Tanks", ChannelName: "example_streamer", CurrentValue: 63, RequiredValue: 180},
 			"DROP_PROGRESS [#######-------------] 35% | Tanks / Token / example_streamer / 63m of 180m / remaining 117m / IN_PROGRESS",
