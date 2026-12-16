@@ -31,17 +31,24 @@ func TestClient_UpdateStreamRewatchesLongStreams(t *testing.T) {
 		{"opt-out lookup down", true, streakDayAndHalfAgo, down("connection refused"), false, 1},
 		{"streak earned recently", true, streakAtSixPastTen, ok(notOptedOut), false, 0},
 		{"watch streak setting off", false, streakDayAndHalfAgo, ok(notOptedOut), false, 0},
+		{"streak still missing on a new stream", true, "newStream", ok(notOptedOut), true, 0},
 		{"no achievement time", true, `{"data":{"channel":{"self":{"watchStreakMilestone":null}}}}`, ok(notOptedOut), false, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client, fake := setup(t)
 			overlay := overlayTwoDayStream
-			if tt.reward == streakAtSixPastTen {
+			reward := tt.reward
+			if reward == streakAtSixPastTen {
 				overlay = overlayLive
 			}
+			if reward == "newStream" {
+				// Started at ten today; the streak was last earned the day before, so it is
+				// missing on this stream and watched for without asking about the opt-out.
+				overlay, reward = overlayLive, streakDayAndHalfAgo
+			}
 			fake.twitch.answer("VideoPlayerStreamInfoOverlayChannel", overlayVariables, ok(overlay))
-			fake.twitch.answer("RewardList", rewardListVariables, ok(tt.reward))
+			fake.twitch.answer("RewardList", rewardListVariables, ok(reward))
 			fake.twitch.answer("WatchStreakExperiment", streakVariables, tt.experiment)
 			streamer := newStreamer()
 			streamer.Settings.WatchStreak = tt.streakSet

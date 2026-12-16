@@ -36,12 +36,18 @@ type gqlWatchStreakExperimentResponse struct {
 }
 
 // shouldRewatchStream reports whether a stream's watch streak should be earned
-// again: the streak setting is on, it was last earned more than a day ago, and
-// the channel has not opted out of watch streaks. A channel that opted out never
-// updates its achievement time, so without that check it would be rewatched for
-// good. Anything unknown (no achievement time, a failed lookup) means no.
-func (t *Client) shouldRewatchStream(streamer *domain.Streamer, achievementAt time.Time) bool {
+// again: the streak setting is on, the streak counts as earned on this stream,
+// it was last earned more than a day ago, and the channel has not opted out of
+// watch streaks. A channel that opted out never updates its achievement time, so
+// without that check it would be rewatched for good. A streak that is still
+// missing is watched for anyway, so the opt-out is not asked then (as in the
+// updated #69). Anything unknown (no achievement time, a failed lookup) means no.
+func (t *Client) shouldRewatchStream(streamer *domain.Streamer, completeNow bool, achievementAt time.Time) bool {
 	if streamer == nil || !streamer.Settings.WatchStreak || streamer.ChannelID == "" || achievementAt.IsZero() {
+		return false
+	}
+	countsAsEarned := completeNow || streamer.CompletedWatchStreak || (streamer.Stream != nil && !streamer.Stream.WatchStreakMissing)
+	if !countsAsEarned {
 		return false
 	}
 	now := t.timeNow()
