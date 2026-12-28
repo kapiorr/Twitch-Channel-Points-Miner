@@ -66,8 +66,18 @@ func (p *Client) connectAndListen(connIndex int, topics []string, stop <-chan st
 		p.readMessages(ctx, conn, connIndex, msgCh, readErr, &lastPong)
 	}()
 
-	return p.keepAlive(ctx, conn, pingTimer, readErr, &lastPong)
+	if err := p.keepAlive(ctx, conn, pingTimer, readErr, &lastPong); err != nil {
+		return droppedError{err}
+	}
+	return nil
 }
+
+// droppedError is a connection that was up and then ended. Twitch resets
+// PubSub connections routinely, so it is not worth an error line.
+type droppedError struct{ err error }
+
+func (d droppedError) Error() string { return d.err.Error() }
+func (d droppedError) Unwrap() error { return d.err }
 
 // contextUntil returns a context that is cancelled when stop is closed.
 func contextUntil(stop <-chan struct{}) (context.Context, context.CancelFunc) {

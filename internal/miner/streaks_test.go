@@ -292,9 +292,8 @@ func TestMiner_recoverStreaks(t *testing.T) {
 
 		h.miner.recoverStreaks(nil)
 
-		wantLog := []string{"[INFO] streak recovery: 0 streaks expiring, 0 saved"}
-		if got := h.logLines(t); !reflect.DeepEqual(got, wantLog) {
-			t.Errorf("log = %q, want %q", got, wantLog)
+		if got := h.logLines(t); got != nil {
+			t.Errorf("log = %q, want nothing when no streak is expiring", got)
 		}
 	})
 
@@ -320,9 +319,8 @@ func TestMiner_recoverStreaks(t *testing.T) {
 
 		h.miner.recoverStreaks([]*domain.Streamer{alice})
 
-		wantLog := []string{"[INFO] streak recovery: 0 streaks expiring, 0 saved"}
-		if got := h.logLines(t); !reflect.DeepEqual(got, wantLog) {
-			t.Errorf("log = %q, want %q", got, wantLog)
+		if got := h.logLines(t); got != nil {
+			t.Errorf("log = %q, want nothing when no streak is expiring", got)
 		}
 	})
 

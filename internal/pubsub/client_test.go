@@ -2,7 +2,6 @@ package pubsub
 
 import (
 	"reflect"
-	"regexp"
 	"sort"
 	"sync/atomic"
 	"testing"
@@ -150,12 +149,8 @@ func TestClient_Start(t *testing.T) {
 		if got, want := within(t, waiting), 10*time.Second; got != want {
 			t.Errorf("waited %v, want %v", got, want)
 		}
-		got := h.logger.Shown()
-		if want := "info: Connected to Twitch PubSub (conn #1) with 1 topic(s)"; len(got) != 2 || got[0] != want {
-			t.Errorf("lines = %q, want %q and one more", got, want)
-		}
-		if shape := regexp.MustCompile(`^error: PubSub\[1\] connection error: .*status = StatusNormalClosure and reason = "bye"$`); len(got) == 2 && !shape.MatchString(got[1]) {
-			t.Errorf("second line = %q, want it to match %s", got[1], shape)
+		if got, want := h.logger.Shown(), []string{"info: Connected to Twitch PubSub (conn #1) with 1 topic(s)"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("lines = %q, want %q: a dropped connection is routine, not an error", got, want)
 		}
 		close(resume)
 		wantListen := sent{"type": "LISTEN", "data": sent{"topics": []interface{}{"community-points-user-v1.999"}, "auth_token": "token-999"}}

@@ -168,7 +168,11 @@ func (p *Client) run(connIndex int, topics []string, stop <-chan struct{}) {
 				p.env.sleep(60 * time.Second)
 				continue
 			}
-			p.logger.Errorf("PubSub[%d] connection error: %v", connIndex, err)
+			if errors.As(err, new(droppedError)) {
+				p.debugf("PubSub[%d] connection dropped: %v", connIndex, err)
+			} else {
+				p.logger.Errorf("PubSub[%d] connection error: %v", connIndex, err)
+			}
 			p.env.sleep(10 * time.Second)
 		}
 	}

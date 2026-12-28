@@ -21,7 +21,7 @@ func (m *Miner) streakRecovery(streamers []*domain.Streamer, stop <-chan struct{
 	}
 }
 
-// recoverStreaks asks Twitch to save every streamer's expiring watch streak, and logs the tally.
+// recoverStreaks asks Twitch to save every streamer's expiring watch streak, and logs the tally when any was expiring.
 func (m *Miner) recoverStreaks(streamers []*domain.Streamer) {
 	expiringstreaks := 0
 	savedstreaks := 0
@@ -35,6 +35,9 @@ func (m *Miner) recoverStreaks(streamers []*domain.Streamer) {
 			expiringstreaks += 1
 			m.logger.EmojiPrintf(":ambulance:", "streak recovery %s: %v", m.styledStreamerName(s), err)
 		}
+	}
+	if expiringstreaks == 0 {
+		return
 	}
 	m.logger.EmojiPrintf(":ambulance:", "streak recovery: %d streaks expiring, %d saved", expiringstreaks, savedstreaks)
 }
