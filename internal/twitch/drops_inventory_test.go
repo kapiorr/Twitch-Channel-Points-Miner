@@ -1,6 +1,9 @@
 package twitch
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 type object = map[string]interface{}
 type list = []interface{}
@@ -309,6 +312,23 @@ func TestDropStatusesFromInventory(t *testing.T) {
 				object{"name": "Crate", "self": object{"dropInstanceID": "drop-2"}},
 			}}}},
 			[]DropStatus{{DropInstanceID: "drop-2", RewardName: "Crate", CampaignName: "Summer"}},
+		},
+		{
+			"the drop's own end wins over its campaign's",
+			object{"dropCampaignsInProgress": list{object{
+				"name":  "Winter",
+				"endAt": "2026-12-31T14:59:59Z",
+				"timeBasedDrops": list{
+					object{"name": "Crate", "endAt": "2026-12-29T14:59:59Z", "self": object{"dropInstanceID": "drop-1"}},
+					object{"name": "Token", "self": object{"dropInstanceID": "drop-2"}},
+					object{"name": "Badge", "endAt": "soon", "self": object{"dropInstanceID": "drop-3"}},
+				},
+			}}},
+			[]DropStatus{
+				{DropInstanceID: "drop-1", RewardName: "Crate", CampaignName: "Winter", EndsAt: time.Date(2026, 12, 29, 14, 59, 59, 0, time.UTC)},
+				{DropInstanceID: "drop-2", RewardName: "Token", CampaignName: "Winter", EndsAt: time.Date(2026, 12, 31, 14, 59, 59, 0, time.UTC)},
+				{DropInstanceID: "drop-3", RewardName: "Badge", CampaignName: "Winter", EndsAt: time.Date(2026, 12, 31, 14, 59, 59, 0, time.UTC)},
+			},
 		},
 		{
 			"a string before a campaign",

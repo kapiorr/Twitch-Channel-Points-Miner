@@ -2,6 +2,7 @@ package drops
 
 import (
 	"testing"
+	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/twitch"
 )
@@ -248,6 +249,16 @@ func TestFormatDropStatusLine(t *testing.T) {
 			"a claimed drop",
 			twitch.DropStatus{RewardName: "Token", CampaignName: "Summer", GameName: "Tanks", ChannelName: "example_streamer", CurrentValue: 180, RequiredValue: 180, Claimed: true},
 			"DROP_PROGRESS [####################] 100% | Tanks / Summer / Token / example_streamer / 180m of 180m / remaining 0m / CLAIMED",
+		},
+		{
+			"with the time the drop ends",
+			twitch.DropStatus{RewardName: "Token", CampaignName: "Summer", GameName: "Tanks", ChannelName: "example_streamer", CurrentValue: 63, RequiredValue: 180, EndsAt: time.Date(2026, 12, 29, 14, 59, 59, 0, time.UTC)},
+			"DROP_PROGRESS [#######-------------] 35% | Tanks / Summer / Token / example_streamer / 63m of 180m / remaining 117m / IN_PROGRESS / ends 2026-12-29T14:59:59Z",
+		},
+		{
+			"no required minutes, with the time the drop ends",
+			twitch.DropStatus{RewardName: "Token", CampaignName: "Summer", GameName: "Tanks", ChannelName: "example_streamer", CurrentValue: 30, EndsAt: time.Date(2026, 12, 29, 14, 59, 59, 0, time.FixedZone("CET", 3600))},
+			"DROP_PROGRESS [####################] 100% | Tanks / Summer / Token / example_streamer / 30m watched / IN_PROGRESS / ends 2026-12-29T13:59:59Z",
 		},
 	}
 	for _, tt := range tests {

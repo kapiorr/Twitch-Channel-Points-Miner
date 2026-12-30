@@ -2,6 +2,7 @@ package twitch
 
 import (
 	"strings"
+	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/jsonvalue"
 )
@@ -56,6 +57,7 @@ func dropStatusesFromInventory(inv map[string]interface{}) []DropStatus {
 		channelName := channelNameFromInventory(campaign)
 		connected, said := jsonvalue.At(campaign, "self.isAccountConnected").(bool)
 		linkURL := jsonvalue.String(campaign["accountLinkURL"])
+		campaignEnds := timeFromInventory(campaign["endAt"])
 		td, _ := campaign["timeBasedDrops"].([]interface{})
 		for _, d := range td {
 			inner, ok := d.(map[string]interface{})
@@ -68,6 +70,10 @@ func dropStatusesFromInventory(inv map[string]interface{}) []DropStatus {
 			}
 			claimed, _ := self["isClaimed"].(bool)
 			current, required := dropProgress(inner, self)
+			endsAt := timeFromInventory(inner["endAt"])
+			if endsAt.IsZero() {
+				endsAt = campaignEnds
+			}
 			statuses = append(statuses, DropStatus{
 				DropInstanceID: jsonvalue.FirstString(self, "dropInstanceID"),
 				RewardName:     rewardNameFromInventory(inner),
@@ -81,6 +87,7 @@ func dropStatusesFromInventory(inv map[string]interface{}) []DropStatus {
 
 				AccountNotConnected: said && !connected,
 				AccountLinkURL:      linkURL,
+				EndsAt:              endsAt,
 			})
 		}
 	}
@@ -168,4 +175,14 @@ func dropProgress(drop map[string]interface{}, self map[string]interface{}) (int
 		required = jsonvalue.FirstInt(self, "requiredMinutesWatched", "requiredSecondsWatched")
 	}
 	return current, required
+}
+
+// timeFromInventory reads a time Twitch gives as an RFC 3339 string; anything
+// else is the zero time.
+func timeFromInventory(v interface{}) time.Time {
+	at, err := time.Parse(time.RFC3339, jsonvalue.String(v))
+	if err != nil {
+		return time.Time{}
+	}
+	return at.UTC()
 }

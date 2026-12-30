@@ -36,6 +36,9 @@ type DropStatus struct {
 	AccountNotConnected bool
 	// AccountLinkURL is where the game says to connect the account.
 	AccountLinkURL string
+	// EndsAt is when the drop can no longer be earned: the drop's own end, or
+	// its campaign's when the drop gives none. Zero when Twitch gave neither.
+	EndsAt time.Time
 }
 
 // The answers to a claim that mean the drop is the account's.

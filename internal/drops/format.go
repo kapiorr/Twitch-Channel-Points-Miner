@@ -3,6 +3,7 @@ package drops
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/twitch"
 )
@@ -94,7 +95,7 @@ func formatDropStatusLine(status twitch.DropStatus) string {
 		remaining = required - current
 	}
 	if required <= 0 {
-		return fmt.Sprintf(
+		return withDropEnd(fmt.Sprintf(
 			"DROP_PROGRESS %s %d%% | %s / %s / %dm watched / %s",
 			formatDropProgressBar(current, required),
 			progressPercent(current, required),
@@ -102,9 +103,9 @@ func formatDropStatusLine(status twitch.DropStatus) string {
 			channel,
 			current,
 			dropStatusLabel(status),
-		)
+		), status)
 	}
-	return fmt.Sprintf(
+	return withDropEnd(fmt.Sprintf(
 		"DROP_PROGRESS %s %d%% | %s / %s / %dm of %dm / remaining %dm / %s",
 		formatDropProgressBar(current, required),
 		progressPercent(current, required),
@@ -114,7 +115,17 @@ func formatDropStatusLine(status twitch.DropStatus) string {
 		required,
 		remaining,
 		dropStatusLabel(status),
-	)
+	), status)
+}
+
+// withDropEnd adds when the drop stops being earnable, in UTC, so a reader of
+// the log (or a dashboard reading it) can tell a drop that is still running
+// from one whose campaign is over. Nothing is added when Twitch gave no end.
+func withDropEnd(line string, status twitch.DropStatus) string {
+	if status.EndsAt.IsZero() {
+		return line
+	}
+	return line + " / ends " + status.EndsAt.UTC().Format(time.RFC3339)
 }
 
 func formatDropStatusTitle(game, campaign, reward string) string {
