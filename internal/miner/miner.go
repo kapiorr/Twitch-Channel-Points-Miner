@@ -47,11 +47,17 @@ type Miner struct {
 	disableAtInNickname bool
 	showGameInfo        bool
 	showDropsProgress   bool
-	logWatchQueue       bool
-	anonymizer          *privacy.Anonymizer
-	human               *humanize.Timing
-	warmStartCache      *streak.WarmStartCache
-	warmStartCachePath  string
+	// dropsWatchAlone gives a stream whose drops can still gain minutes the
+	// whole watch, without a second stream beside it.
+	dropsWatchAlone bool
+	// dropsAloneFor is the stream watched alone for drops last round, so the
+	// switch into and out of that is logged once.
+	dropsAloneFor      string
+	logWatchQueue      bool
+	anonymizer         *privacy.Anonymizer
+	human              *humanize.Timing
+	warmStartCache     *streak.WarmStartCache
+	warmStartCachePath string
 	// heartbeatPath is the file the time of each watch round is written to;
 	// empty when no heartbeat is kept.
 	heartbeatPath       string
@@ -74,6 +80,9 @@ type Options struct {
 	ShowGame            bool
 	WatchQueueLogging   bool
 	ShowDropsProgress   bool
+	// DropsWatchAlone watches a stream with drops still to earn on its own:
+	// a second stream watched beside it keeps the drops from progressing.
+	DropsWatchAlone bool
 	// Humanize varies timings the way a viewer's vary.
 	Humanize bool
 	// Restart ends the session without ending the program: Mine and
@@ -100,6 +109,7 @@ func New(options Options) *Miner {
 		disableAtInNickname: options.DisableAtInNickname,
 		showGameInfo:        options.ShowGame,
 		showDropsProgress:   options.ShowDropsProgress,
+		dropsWatchAlone:     options.DropsWatchAlone,
 		logWatchQueue:       options.WatchQueueLogging,
 		anonymizer:          privacy.New(options.Logger.AnonymizeLogs),
 		human:               humanize.New(options.Humanize),

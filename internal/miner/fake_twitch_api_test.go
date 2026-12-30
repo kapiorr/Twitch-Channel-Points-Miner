@@ -29,6 +29,7 @@ type fakeTwitchAPI struct {
 	Channels map[string]*fakeChannel
 	// UnconnectedGames are the games whose drops cannot be received.
 	UnconnectedGames map[string]bool
+	DropsDoneGames   map[string]bool
 	Fail             map[string]error
 	ExtraInfo        string
 
@@ -168,6 +169,12 @@ func (f *fakeTwitchAPI) DropsUnavailableFor(game string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.UnconnectedGames[game]
+}
+
+func (f *fakeTwitchAPI) NoDropProgressLeftFor(game string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.DropsDoneGames[game]
 }
 
 func (f *fakeTwitchAPI) LogExtraInfo(channelID string, online bool) string {

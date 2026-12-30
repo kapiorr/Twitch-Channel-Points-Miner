@@ -26,6 +26,7 @@ type config struct {
 	IRCMode           string          `json:"chat_presence"`
 	MentionWithoutAt  bool            `json:"mention_without_at"`
 	ShowDropsProgress bool            `json:"show_drops_progress"`
+	DropsWatchAlone   bool            `json:"drops_watch_alone"`
 	Streamers         []string        `json:"streamers"`
 	StreamersExclude  []string        `json:"streamers_exclude"`
 	GamePriority      []string        `json:"game_priority"`

@@ -13,6 +13,7 @@ func defaultsDecoded() config {
 		AutoUpdate:       true,
 		Humanize:         true,
 		ClaimDrops:       true,
+		DropsWatchAlone:  true,
 		ClaimMoments:     true,
 		MakePredictions:  true,
 		FollowRaid:       true,

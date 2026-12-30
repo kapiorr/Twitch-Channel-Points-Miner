@@ -41,7 +41,7 @@ var configLayout = &layout{
 		{"streamers", "streamers_exclude", "streamer_overrides", "watch_priority", "game_priority", "game_exclude"},
 		// What to claim and join
 		{
-			"claim_drops", "claim_moments", "follow_raid", "community_goals", "chat_presence", "mention_without_at",
+			"claim_drops", "drops_watch_alone", "claim_moments", "follow_raid", "community_goals", "chat_presence", "mention_without_at",
 		},
 		// Predictions
 		{"make_predictions", "bet"},

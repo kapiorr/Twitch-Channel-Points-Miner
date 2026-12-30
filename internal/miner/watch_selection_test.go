@@ -451,3 +451,88 @@ func TestMiner_keepActiveStreaks(t *testing.T) {
 		assertPicked(t, got, "alice", "bob")
 	})
 }
+
+func TestMiner_pickStreamersToWatch_dropsWatchAlone(t *testing.T) {
+	t.Run("a picked stream with drops is watched alone", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"STREAK", "ORDER", "DROPS"}, DropsWatchAlone: true})
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := freshStreamer("bob", "2", "Chess")
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "alice")
+	})
+
+	t.Run("the drops stream is second in the order", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"ORDER"}, DropsWatchAlone: true})
+		alice := freshStreamer("alice", "1", "Chess")
+		bob := dropsStreamer("bob", "2", "Tarkov")
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "bob")
+	})
+
+	t.Run("off, two streams are watched as before", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"ORDER"}})
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := freshStreamer("bob", "2", "Chess")
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "alice", "bob")
+	})
+
+	t.Run("drops with nothing left to gain leave both slots", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"ORDER"}, DropsWatchAlone: true})
+		h.twitch.DropsDoneGames = map[string]bool{"Tarkov": true}
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := freshStreamer("bob", "2", "Chess")
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "alice", "bob")
+	})
+
+	t.Run("drops of a game the account is not connected to leave both slots", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"ORDER"}, DropsWatchAlone: true})
+		h.twitch.UnconnectedGames = map[string]bool{"Tarkov": true}
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := freshStreamer("bob", "2", "Chess")
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "alice", "bob")
+	})
+
+	t.Run("drops claims turned off for the stream leave both slots", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"ORDER"}, DropsWatchAlone: true})
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		alice.Settings.ClaimDrops = false
+		bob := freshStreamer("bob", "2", "Chess")
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "alice", "bob")
+	})
+
+	t.Run("the switch is logged once, and so is the way back", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"ORDER"}, DropsWatchAlone: true})
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := freshStreamer("bob", "2", "Chess")
+		streamers := []*domain.Streamer{alice, bob}
+
+		h.miner.pickStreamersToWatch(streamers)
+		h.miner.pickStreamersToWatch(streamers)
+		if h.miner.dropsAloneFor == "" {
+			t.Fatal("dropsAloneFor is empty while watching alone")
+		}
+		h.twitch.DropsDoneGames = map[string]bool{"Tarkov": true}
+		got := h.miner.pickStreamersToWatch(streamers)
+
+		assertPicked(t, got, "alice", "bob")
+		if h.miner.dropsAloneFor != "" {
+			t.Errorf("dropsAloneFor = %q after the drops were done", h.miner.dropsAloneFor)
+		}
+	})
+}

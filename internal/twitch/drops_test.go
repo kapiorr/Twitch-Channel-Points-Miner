@@ -683,3 +683,44 @@ func TestClient_DropsUnavailableFor(t *testing.T) {
 		}
 	})
 }
+
+func TestClient_NoDropProgressLeftFor(t *testing.T) {
+	now := time.Date(2026, 12, 30, 20, 0, 0, 0, time.UTC)
+	future, past := now.Add(time.Hour), now.Add(-time.Hour)
+	tests := []struct {
+		name     string
+		statuses []DropStatus
+		want     bool
+	}{
+		{"nothing listed yet", nil, false},
+		{"a drop still gaining minutes", []DropStatus{{GameName: "Tarkov", CurrentValue: 42, RequiredValue: 60, EndsAt: future}}, false},
+		{"a drop with no required minutes", []DropStatus{{GameName: "Tarkov", CurrentValue: 15}}, false},
+		{"every drop claimed or watched in full", []DropStatus{
+			{GameName: "Tarkov", CurrentValue: 60, RequiredValue: 60, Claimed: true},
+			{GameName: "Tarkov", CurrentValue: 120, RequiredValue: 120, Claimable: true},
+		}, true},
+		{"a running campaign claimed in full beside one that is over", []DropStatus{
+			{GameName: "Tarkov", CurrentValue: 60, RequiredValue: 60, Claimed: true, EndsAt: future},
+			{GameName: "Tarkov", CurrentValue: 387, RequiredValue: 420, EndsAt: past},
+		}, true},
+		{"nothing but campaigns that are over", []DropStatus{
+			{GameName: "Tarkov", CurrentValue: 60, RequiredValue: 60, Claimed: true, EndsAt: past},
+			{GameName: "Tarkov", CurrentValue: 387, RequiredValue: 420, EndsAt: past},
+		}, false},
+		{"an over campaign beside a running one", []DropStatus{
+			{GameName: "Tarkov", CurrentValue: 387, RequiredValue: 420, EndsAt: past},
+			{GameName: "Tarkov", CurrentValue: 42, RequiredValue: 60, EndsAt: future},
+		}, false},
+		{"the account is not connected", []DropStatus{{GameName: "Tarkov", CurrentValue: 1, RequiredValue: 60, AccountNotConnected: true}}, true},
+		{"only another game is listed", []DropStatus{{GameName: "Rust", CurrentValue: 1, RequiredValue: 60}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := &Client{}
+			client.dropClaims.rememberProgressLeft(tt.statuses, now)
+			if got := client.NoDropProgressLeftFor("tarkov"); got != tt.want {
+				t.Errorf("NoDropProgressLeftFor(tarkov) = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}

@@ -18,4 +18,5 @@ type twitchAPI interface {
 	RecoverStreak(streamer *domain.Streamer) (bool, error)
 	LogExtraInfo(channelID string, online bool) string
 	DropsUnavailableFor(game string) bool
+	NoDropProgressLeftFor(game string) bool
 }

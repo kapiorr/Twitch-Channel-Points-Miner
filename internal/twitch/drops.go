@@ -88,6 +88,7 @@ func (t *Client) ClaimAllDropsFromInventoryWithStatuses() ([]ClaimedDrop, []Drop
 	}
 	statuses := dropStatusesFromInventory(inv)
 	t.dropClaims.rememberUnconnected(statuses)
+	t.dropClaims.rememberProgressLeft(statuses, time.Now())
 	var claimErr error
 	for _, status := range statuses {
 		// A claim for a game the account is not connected to is accepted and

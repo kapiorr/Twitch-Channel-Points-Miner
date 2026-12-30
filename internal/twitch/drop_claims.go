@@ -2,6 +2,7 @@ package twitch
 
 import (
 	"sync"
+	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
 )
@@ -16,6 +17,9 @@ type dropClaims struct {
 	// unconnectedGames are the games whose drops the last inventory check
 	// showed cannot be handed over.
 	unconnectedGames map[string]struct{}
+	// progressLeft says, for each game the last inventory check listed,
+	// whether one of its drops can still gain watched minutes.
+	progressLeft map[string]bool
 }
 
 // DropsUnavailableFor reports whether drops of this game cannot be received
@@ -71,4 +75,48 @@ func (c *dropClaims) settle(dropInstanceID string) {
 		c.settled = make(map[string]struct{})
 	}
 	c.settled[dropInstanceID] = struct{}{}
+}
+
+// NoDropProgressLeftFor reports whether the last inventory check listed drops
+// of this game from campaigns still running and none of them can gain any more
+// minutes: each one is watched in full or claimed. A game listed with nothing
+// but campaigns that are over, or not listed at all, is not known to be done,
+// since a campaign shows up there only once it has some progress.
+func (t *Client) NoDropProgressLeftFor(game string) bool {
+	t.dropClaims.mu.Lock()
+	defer t.dropClaims.mu.Unlock()
+	left, listed := t.dropClaims.progressLeft[domain.GameKey(game)]
+	return listed && !left
+}
+
+// rememberProgressLeft replaces what is known with what this inventory says.
+func (c *dropClaims) rememberProgressLeft(statuses []DropStatus, now time.Time) {
+	games := make(map[string]bool)
+	for _, status := range statuses {
+		key := domain.GameKey(status.GameName)
+		if key == "" {
+			continue
+		}
+		// A campaign that is over says nothing about the next one: that shows
+		// up in the inventory only once it has its first minutes, which it
+		// would be slow to get with two streams watched.
+		if !status.EndsAt.IsZero() && !now.Before(status.EndsAt) {
+			continue
+		}
+		games[key] = games[key] || dropCanGainMinutes(status, now)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.progressLeft = games
+}
+
+// dropCanGainMinutes reports whether watching would still move this drop on.
+func dropCanGainMinutes(status DropStatus, now time.Time) bool {
+	if status.Claimed || status.Claimable || status.AccountNotConnected {
+		return false
+	}
+	if !status.EndsAt.IsZero() && !now.Before(status.EndsAt) {
+		return false
+	}
+	return status.RequiredValue <= 0 || status.CurrentValue < status.RequiredValue
 }

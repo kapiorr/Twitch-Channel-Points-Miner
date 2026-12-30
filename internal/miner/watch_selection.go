@@ -35,6 +35,9 @@ func (m *Miner) pickStreamersToWatch(streamers []*domain.Streamer) []*domain.Str
 	if !slots.full() {
 		slots.pick(candidates, true, nil, "FALLBACK")
 	}
+	if m.dropsWatchAlone {
+		m.watchDropsAlone(slots, streamers)
+	}
 
 	watchList := make([]*domain.Streamer, 0, len(slots.picked))
 	for _, idx := range slots.picked {
@@ -175,4 +178,52 @@ func (m *Miner) gamePreference(streamer *domain.Streamer) (int, bool) {
 		return idx, false
 	}
 	return baseRank, false
+}
+
+// watchDropsAlone keeps only the picked stream whose drops can still gain
+// minutes, when there is one: with a second stream watched beside it, Twitch
+// barely moves the drops on (seen on a live account: no minutes for half an
+// hour with two streams, a minute a minute with one). The other slot stays
+// empty until the drops are watched in full, claimed or over.
+func (m *Miner) watchDropsAlone(slots *watchSlots, streamers []*domain.Streamer) {
+	alone := ""
+	defer func() { m.noteDropsAlone(alone) }()
+	if len(slots.picked) == 0 {
+		return
+	}
+	picked := make([]watchCandidate, 0, len(slots.picked))
+	for _, idx := range slots.picked {
+		picked = append(picked, slots.byIdx[idx])
+	}
+	for _, c := range m.dropsCandidates(picked, streamers) {
+		s := streamers[c.idx]
+		if m.twitch != nil && m.twitch.NoDropProgressLeftFor(s.Stream.GameName()) {
+			continue
+		}
+		alone = m.styledStreamerName(s)
+		if len(slots.picked) > 1 {
+			slots.picked = []int{c.idx}
+			slots.seen = map[int]struct{}{c.idx: {}}
+			slots.reasons[c.idx] = "DROPS_ALONE"
+		}
+		return
+	}
+}
+
+// noteDropsAlone logs when watching alone for drops starts, moves to another
+// stream, or ends.
+func (m *Miner) noteDropsAlone(name string) {
+	if name == m.dropsAloneFor {
+		return
+	}
+	prev := m.dropsAloneFor
+	m.dropsAloneFor = name
+	if m.logger == nil {
+		return
+	}
+	if name != "" {
+		m.logger.EmojiPrintf(":package:", "Watching only %s while its drops still gain minutes (drops_watch_alone)", name)
+		return
+	}
+	m.logger.EmojiPrintf(":package:", "No drops left to watch on %s: watching two streams again", prev)
 }

@@ -28,6 +28,7 @@ func TestMinerOptionsFrom(t *testing.T) {
 			ShowGame:          true,
 			ShowWatchQueue:    true,
 			ShowDropsProgress: true,
+			DropsWatchAlone:   true,
 		}
 		loggerSettings := logging.LoggerSettings{Save: true, Emoji: true}
 
@@ -67,6 +68,7 @@ func TestMinerOptionsFrom(t *testing.T) {
 			ShowGame:            true,
 			WatchQueueLogging:   true,
 			ShowDropsProgress:   true,
+			DropsWatchAlone:     true,
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("minerOptionsFrom() = %+v, want %+v", got, want)
@@ -108,6 +110,7 @@ func TestMinerOptionsFrom(t *testing.T) {
 		{name: "only showing the game", cfg: config{ShowGame: true}, change: func(want *miner.Options) { want.ShowGame = true }},
 		{name: "only showing the watch queue", cfg: config{ShowWatchQueue: true}, change: func(want *miner.Options) { want.WatchQueueLogging = true }},
 		{name: "only drops progress", cfg: config{ShowDropsProgress: true}, change: func(want *miner.Options) { want.ShowDropsProgress = true }},
+		{name: "only drops watched alone", cfg: config{DropsWatchAlone: true}, change: func(want *miner.Options) { want.DropsWatchAlone = true }},
 	}
 	for _, tt := range oneSetting {
 		t.Run(tt.name, func(t *testing.T) {
