@@ -30,8 +30,12 @@ type fakeTwitchAPI struct {
 	// UnconnectedGames are the games whose drops cannot be received.
 	UnconnectedGames map[string]bool
 	DropsDoneGames   map[string]bool
-	Fail             map[string]error
-	ExtraInfo        string
+	// NoClipsOrVods are the broadcasts without a clip or vod.
+	NoClipsOrVods map[string]bool
+	ClipCheckErr  error
+	ClipChecks    []string
+	Fail          map[string]error
+	ExtraInfo     string
 
 	MinutesWatched []string
 	Recoveries     []string
@@ -175,6 +179,16 @@ func (f *fakeTwitchAPI) NoDropProgressLeftFor(game string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.DropsDoneGames[game]
+}
+
+func (f *fakeTwitchAPI) HasClipOrVodFor(streamer *domain.Streamer, broadcastID string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ClipChecks = append(f.ClipChecks, broadcastID)
+	if f.ClipCheckErr != nil {
+		return false, f.ClipCheckErr
+	}
+	return !f.NoClipsOrVods[broadcastID], nil
 }
 
 func (f *fakeTwitchAPI) LogExtraInfo(channelID string, online bool) string {

@@ -3,6 +3,7 @@ package twitch
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
 )
@@ -148,6 +149,42 @@ func TestClient_UpdateStream(t *testing.T) {
 		}
 		if streamer.Stream.WatchStreakMissing {
 			t.Errorf("watch streak is still marked missing")
+		}
+	})
+
+	t.Run("watch streak on, the streak's length, expiry and last achievement are kept", func(t *testing.T) {
+		client, fake := setup(t)
+		fake.twitch.answer("VideoPlayerStreamInfoOverlayChannel", overlayVariables, ok(overlayLive))
+		fake.twitch.answer("RewardList", rewardListVariables, ok(streakExpiring))
+		streamer := newStreamer()
+		streamer.Settings.WatchStreak = true
+
+		if err := client.UpdateStream(streamer); err != nil {
+			t.Fatalf("UpdateStream error = %v, want none", err)
+		}
+
+		if streamer.WatchStreakLength != 3 {
+			t.Errorf("WatchStreakLength = %d, want 3", streamer.WatchStreakLength)
+		}
+		if want := time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC); !streamer.WatchStreakExpiresAt.Equal(want) {
+			t.Errorf("WatchStreakExpiresAt = %v, want %v", streamer.WatchStreakExpiresAt, want)
+		}
+	})
+
+	t.Run("watch streak on, reward list down, the streak state known before is kept", func(t *testing.T) {
+		client, fake := setup(t)
+		fake.twitch.answer("VideoPlayerStreamInfoOverlayChannel", overlayVariables, ok(overlayLive))
+		fake.twitch.answer("RewardList", rewardListVariables, down("connection refused"))
+		streamer := newStreamer()
+		streamer.Settings.WatchStreak = true
+		streamer.WatchStreakLength = 7
+
+		if err := client.UpdateStream(streamer); err != nil {
+			t.Fatalf("UpdateStream error = %v, want none", err)
+		}
+
+		if streamer.WatchStreakLength != 7 {
+			t.Errorf("WatchStreakLength = %d, want the 7 known before", streamer.WatchStreakLength)
 		}
 	})
 

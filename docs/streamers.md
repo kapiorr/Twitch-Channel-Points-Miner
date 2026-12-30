@@ -65,7 +65,18 @@ Twitch only reports the connection for campaigns you have some progress in, so t
 
 Twitch awards a watch streak bonus for watching a channel's streams on consecutive occasions. With `STREAK` in `watch_priority`, a streamer who has just gone live and has not paid out the streak yet is moved to the front until the bonus arrives or enough minutes have been watched.
 
-The miner saves what it knows about each streak to `log/watch_streak_cache.<username>.json`, so a restart does not make it chase streaks it already earned.
+When more streamers wait for their streak than there are watch slots, the ones whose streak is at risk come first, ahead of the list order and of `game_priority`:
+
+| Risk | Weight |
+|---|---|
+| The streak (two or more) is expiring | most |
+| The streak was not extended in over 20 days, or watching the channel earned no points in over 20 days (Twitch ends a streak about 30 days after that) | more |
+| No clip or vod of the current stream exists, so missing it could not be saved later (checked every 20 minutes) | some |
+| A streak of one, which one more stream makes long enough to be saved | least |
+
+Only a stream whose streak is not earned yet gets this. The idea comes from 0x8fv's pull request 70.
+
+The miner saves what it knows about each streak to `log/watch_streak_cache.<username>.json`, including when watching a channel last earned points, so a restart does not make it chase streaks it already earned.
 
 Streaks can be turned off for one streamer with `"watch_streak": false` in an [override](#per-streamer-overrides).
 

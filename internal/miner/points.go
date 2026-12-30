@@ -88,6 +88,9 @@ func (m *Miner) updateHistory(streamer *domain.Streamer, reason string, amount i
 	if streamer.Stream == nil {
 		return
 	}
+	if reason == "WATCH" || reason == "WATCH_STREAK" {
+		m.noteWatchPointsEarned(streamer)
+	}
 	if reason == "WATCH" {
 		streamer.Stream.WatchCount++
 		if streamer.Stream.WatchStreakMissing && streamer.Stream.WatchCount >= 2 {
@@ -124,5 +127,36 @@ func (m *Miner) refreshContexts(streamers []*domain.Streamer) {
 		} else {
 			m.handlePointsUpdate(s, prev, "")
 		}
+		m.checkStreakRecoverable(s)
 	})
+}
+
+// checkStreakRecoverable looks, for an online stream whose streak of two or
+// more is not extended yet, whether a clip or vod of it exists. Without one, a
+// streak missed on this stream could not be saved later, so the stream is
+// worth a little more of the watch. Missed streams other than this one could
+// still be recoverable, but Twitch lists those only about 30 minutes after a
+// stream ends.
+func (m *Miner) checkStreakRecoverable(s *domain.Streamer) {
+	if m.twitch == nil || s == nil || s.Stream == nil {
+		return
+	}
+	if !s.IsOnline || s.CompletedWatchStreak || s.WatchStreakLength < 2 || s.Stream.BroadcastID == "" {
+		s.Stream.IsMissingClipsAndVods = false
+		return
+	}
+	found, err := m.twitch.HasClipOrVodFor(s, s.Stream.BroadcastID)
+	s.Stream.IsMissingClipsAndVods = err == nil && !found
+}
+
+// noteWatchPointsEarned records that watching the streamer just earned points.
+// The warm-start cache keeps it across restarts; it is written at most hourly
+// for this, since only days matter.
+func (m *Miner) noteWatchPointsEarned(streamer *domain.Streamer) {
+	now := m.now()
+	prev := streamer.WatchPointsLastEarned
+	streamer.WatchPointsLastEarned = now
+	if prev.IsZero() || now.Sub(prev) >= time.Hour {
+		m.syncWarmStartCacheFromStreamer(streamer)
+	}
 }

@@ -417,3 +417,187 @@ func TestMiner_refreshStreamForPreference(t *testing.T) {
 		}
 	})
 }
+
+func TestStreakRiskBoost(t *testing.T) {
+	long := testNow.Add(-25 * 24 * time.Hour)
+	recent := testNow.Add(-2 * 24 * time.Hour)
+	streamer := func(length int, change func(s *domain.Streamer)) *domain.Streamer {
+		s := freshStreamer("alice", "1", "Chess")
+		s.Stream.WatchStreakMissing = true
+		s.WatchStreakLength = length
+		s.WatchStreakAchievementAt = recent
+		if change != nil {
+			change(s)
+		}
+		return s
+	}
+	tests := []struct {
+		name     string
+		streamer *domain.Streamer
+		want     int
+	}{
+		{"no streak", streamer(0, nil), 0},
+		{"a streak of one", streamer(1, nil), 1},
+		{"a safe streak of five", streamer(5, nil), 0},
+		{"an expiring streak", streamer(5, func(s *domain.Streamer) { s.WatchStreakExpiresAt = testNow.Add(time.Hour) }), 8},
+		{"not extended in 25 days", streamer(5, func(s *domain.Streamer) { s.WatchStreakAchievementAt = long }), 4},
+		{"saved recently, but no watch points in 25 days", streamer(5, func(s *domain.Streamer) { s.WatchPointsLastEarned = long }), 4},
+		{"no clip or vod of this stream", streamer(5, func(s *domain.Streamer) { s.Stream.IsMissingClipsAndVods = true }), 2},
+		{"all at once", streamer(5, func(s *domain.Streamer) {
+			s.WatchStreakExpiresAt = testNow.Add(time.Hour)
+			s.WatchStreakAchievementAt = long
+			s.Stream.IsMissingClipsAndVods = true
+		}), 14},
+		{"expiring, but this stream's streak is already earned", streamer(5, func(s *domain.Streamer) {
+			s.WatchStreakExpiresAt = testNow.Add(time.Hour)
+			s.Stream.WatchStreakMissing = false
+		}), 0},
+		{"a streak of one already extended today", streamer(1, func(s *domain.Streamer) { s.CompletedWatchStreak = true }), 0},
+		{"no stream", &domain.Streamer{WatchStreakLength: 5}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := streakRiskBoost(tt.streamer, testNow); got != tt.want {
+				t.Errorf("streakRiskBoost() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMiner_pickStreamersToWatch_streakAtRisk(t *testing.T) {
+	t.Run("an expiring streak beats the order of the list", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"STREAK", "ORDER"}})
+		alice := streakStreamer("alice", "1", "Chess", 0)
+		bob := streakStreamer("bob", "2", "Chess", 0)
+		carol := streakStreamer("carol", "3", "Chess", 0)
+		carol.WatchStreakLength = 12
+		carol.WatchStreakExpiresAt = testNow.Add(time.Hour)
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob, carol})
+
+		assertPicked(t, got, "carol", "alice")
+	})
+
+	t.Run("a stream with no clip or vod comes before a safe one", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"STREAK", "ORDER"}})
+		alice := streakStreamer("alice", "1", "Chess", 0)
+		alice.WatchStreakLength = 4
+		bob := streakStreamer("bob", "2", "Chess", 0)
+		bob.WatchStreakLength = 4
+		carol := streakStreamer("carol", "3", "Chess", 0)
+		carol.WatchStreakLength = 4
+		carol.Stream.IsMissingClipsAndVods = true
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob, carol})
+
+		assertPicked(t, got, "carol", "alice")
+	})
+
+	t.Run("without risk the order of the list decides", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"STREAK", "ORDER"}})
+		alice := streakStreamer("alice", "1", "Chess", 0)
+		bob := streakStreamer("bob", "2", "Chess", 0)
+		carol := streakStreamer("carol", "3", "Chess", 0)
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob, carol})
+
+		assertPicked(t, got, "alice", "bob")
+	})
+}
+
+func TestMiner_checkStreakRecoverable(t *testing.T) {
+	online := func() *domain.Streamer {
+		s := freshStreamer("alice", "1", "Chess")
+		s.WatchStreakLength = 3
+		s.Stream.BroadcastID = "live-1"
+		return s
+	}
+	t.Run("no clip or vod of the stream", func(t *testing.T) {
+		h := setup(t, Options{})
+		h.twitch.NoClipsOrVods = map[string]bool{"live-1": true}
+		s := online()
+
+		h.miner.checkStreakRecoverable(s)
+
+		if !s.Stream.IsMissingClipsAndVods {
+			t.Errorf("IsMissingClipsAndVods = false, want true")
+		}
+	})
+
+	t.Run("a clip or vod of the stream", func(t *testing.T) {
+		h := setup(t, Options{})
+		s := online()
+		s.Stream.IsMissingClipsAndVods = true
+
+		h.miner.checkStreakRecoverable(s)
+
+		if s.Stream.IsMissingClipsAndVods {
+			t.Errorf("IsMissingClipsAndVods = true, want false")
+		}
+	})
+
+	t.Run("the lookup fails", func(t *testing.T) {
+		h := setup(t, Options{})
+		h.twitch.NoClipsOrVods = map[string]bool{"live-1": true}
+		h.twitch.ClipCheckErr = errors.New("down")
+		s := online()
+
+		h.miner.checkStreakRecoverable(s)
+
+		if s.Stream.IsMissingClipsAndVods {
+			t.Errorf("IsMissingClipsAndVods = true after a failed lookup, want false")
+		}
+	})
+
+	for _, tt := range []struct {
+		name   string
+		change func(s *domain.Streamer)
+	}{
+		{"a streak of one", func(s *domain.Streamer) { s.WatchStreakLength = 1 }},
+		{"the streak already extended", func(s *domain.Streamer) { s.CompletedWatchStreak = true }},
+		{"offline", func(s *domain.Streamer) { s.IsOnline = false }},
+		{"no broadcast id", func(s *domain.Streamer) { s.Stream.BroadcastID = "" }},
+	} {
+		t.Run(tt.name+" is not looked up", func(t *testing.T) {
+			h := setup(t, Options{})
+			s := online()
+			tt.change(s)
+
+			h.miner.checkStreakRecoverable(s)
+
+			if len(h.twitch.ClipChecks) != 0 {
+				t.Errorf("looked up %v, want nothing", h.twitch.ClipChecks)
+			}
+		})
+	}
+}
+
+func TestMiner_loadStreamer_watchPointsLastEarned(t *testing.T) {
+	h := setup(t, Options{Username: "account"})
+	h.twitch.Channels["alice"] = &fakeChannel{ID: "1", Points: 250}
+	earned := testNow.Add(-72 * time.Hour)
+	earlier := freshStreamer("alice", "1", "Chess")
+	earlier.WatchPointsLastEarned = earned
+	h.cache.UpdateFromStreamer(earlier, testNow)
+
+	got := h.miner.loadStreamer("alice")
+
+	if got == nil || !got.WatchPointsLastEarned.Equal(earned) {
+		t.Fatalf("loaded WatchPointsLastEarned = %v, want %v from the cache", got.WatchPointsLastEarned, earned)
+	}
+}
+
+func TestMiner_refreshContexts_checksStreakRecoverable(t *testing.T) {
+	h := setup(t, Options{})
+	h.twitch.Channels["alice"] = &fakeChannel{ID: "1", Points: 250, Online: true, BroadcastID: "live-1"}
+	h.twitch.NoClipsOrVods = map[string]bool{"live-1": true}
+	alice := freshStreamer("alice", "1", "Chess")
+	alice.WatchStreakLength = 3
+	alice.Stream.BroadcastID = "live-1"
+
+	h.miner.refreshContexts([]*domain.Streamer{alice})
+
+	if !alice.Stream.IsMissingClipsAndVods {
+		t.Errorf("IsMissingClipsAndVods = false after the refresh, want true")
+	}
+}

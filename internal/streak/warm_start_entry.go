@@ -18,6 +18,9 @@ type WarmStartEntry struct {
 	WatchStreakMissing bool      `json:"watch_streak_missing"`
 	CheckedAt          time.Time `json:"checked_at,omitempty"`
 	IsOnline           bool      `json:"is_online"`
+	// WatchPointsLastEarned is when watching last earned points on the channel;
+	// nil when not known. (A pointer, so an unknown time is left out of the file.)
+	WatchPointsLastEarned *time.Time `json:"watch_points_last_earned,omitempty"`
 }
 
 // entryFromStreamer is what the cache remembers about a streamer checked at
@@ -30,6 +33,10 @@ func entryFromStreamer(accountName string, streamer *domain.Streamer, checkedAt 
 		CheckedAt:          checkedAt,
 		IsOnline:           streamer.IsOnline,
 		WatchStreakMissing: true,
+	}
+	if !streamer.WatchPointsLastEarned.IsZero() {
+		at := streamer.WatchPointsLastEarned
+		entry.WatchPointsLastEarned = &at
 	}
 	if streamer.Stream != nil {
 		entry.BroadcastID = strings.TrimSpace(streamer.Stream.BroadcastID)

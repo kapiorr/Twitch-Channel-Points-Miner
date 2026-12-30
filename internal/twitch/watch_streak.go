@@ -68,14 +68,6 @@ func (t *Client) rewardList(channelID string) (*gqlRewardListResponse, bool) {
 	return &resp, true
 }
 
-func (t *Client) rewardListAchievementAt(channelID string) time.Time {
-	resp, ok := t.rewardList(channelID)
-	if !ok {
-		return time.Time{}
-	}
-	return extractWatchStreakAchievementAt(resp)
-}
-
 func (t *Client) LogExtraInfo(channelID string, online bool) string {
 	resp, ok := t.rewardList(channelID)
 	if !ok {

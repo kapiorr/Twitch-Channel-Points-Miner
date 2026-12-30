@@ -29,6 +29,11 @@ func (t *Client) UpdateStream(streamer *domain.Streamer) error {
 		info.CreatedAt,
 		twitchapi.DropID,
 	)
+	if info.StreakKnown {
+		streamer.WatchStreakLength = info.StreakLength
+		streamer.WatchStreakExpiresAt = info.StreakExpiresAt
+		streamer.WatchStreakAchievementAt = info.AchievementAt
+	}
 	if t.shouldRewatchStream(streamer, info.WatchStreakComplete, info.AchievementAt) {
 		streamer.CompletedWatchStreak = false
 		streamer.Stream.WatchStreakMissing = true

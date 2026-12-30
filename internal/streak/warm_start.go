@@ -90,7 +90,11 @@ func (c *WarmStartCache) UpdateFromStreamer(streamer *domain.Streamer, checkedAt
 	key := domain.LoginKey(streamer.Username)
 	c.mu.Lock()
 	current, exists := c.entries[key]
-	if !exists || current != entry {
+	if exists && entry.WatchPointsLastEarned == nil {
+		// Not known in this run yet: keep what an earlier run saw.
+		entry.WatchPointsLastEarned = current.WatchPointsLastEarned
+	}
+	if !exists || !sameEntry(current, entry) {
 		c.entries[key] = entry
 		c.dirty = true
 	}
@@ -124,4 +128,17 @@ func (c *WarmStartCache) SaveIfDirty() error {
 
 	c.dirty = false
 	return nil
+}
+
+// sameEntry compares two entries by value, the time behind the pointer included.
+func sameEntry(a, b WarmStartEntry) bool {
+	at, bt := a.WatchPointsLastEarned, b.WatchPointsLastEarned
+	a.WatchPointsLastEarned, b.WatchPointsLastEarned = nil, nil
+	if a != b {
+		return false
+	}
+	if at == nil || bt == nil {
+		return at == bt
+	}
+	return at.Equal(*bt)
 }

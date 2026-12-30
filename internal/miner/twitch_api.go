@@ -19,4 +19,5 @@ type twitchAPI interface {
 	LogExtraInfo(channelID string, online bool) string
 	DropsUnavailableFor(game string) bool
 	NoDropProgressLeftFor(game string) bool
+	HasClipOrVodFor(streamer *domain.Streamer, broadcastID string) (bool, error)
 }

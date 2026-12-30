@@ -157,14 +157,21 @@ func TestMiner_logPointsDelta(t *testing.T) {
 
 func TestMiner_handlePubSubGain(t *testing.T) {
 	options := Options{Username: "account"}
+	earnedAt := testNow
 	resolvedEntry := streak.WarmStartEntry{
-		AccountName:     "account",
-		StreamerLogin:   "alice",
-		ChannelID:       "1",
-		BroadcastID:     "alice-broadcast",
-		StreamCreatedAt: testNow.Add(-5 * time.Minute),
-		CheckedAt:       testNow,
-		IsOnline:        true,
+		AccountName:           "account",
+		StreamerLogin:         "alice",
+		ChannelID:             "1",
+		BroadcastID:           "alice-broadcast",
+		StreamCreatedAt:       testNow.Add(-5 * time.Minute),
+		CheckedAt:             testNow,
+		IsOnline:              true,
+		WatchPointsLastEarned: &earnedAt,
+	}
+	sameEntry := func(a, b streak.WarmStartEntry) bool {
+		at, bt := a.WatchPointsLastEarned, b.WatchPointsLastEarned
+		a.WatchPointsLastEarned, b.WatchPointsLastEarned = nil, nil
+		return a == b && (at == nil) == (bt == nil) && (at == nil || at.Equal(*bt))
 	}
 
 	t.Run("a first watch gain", func(t *testing.T) {
@@ -187,8 +194,14 @@ func TestMiner_handlePubSubGain(t *testing.T) {
 		if got := h.logLines(t); !reflect.DeepEqual(got, wantLog) {
 			t.Errorf("log = %q, want %q", got, wantLog)
 		}
-		if entry, ok := h.cache.Get("alice"); ok {
-			t.Errorf("cached entry = %+v, want none", entry)
+		// The streak is still missing, but when watching last earned points is kept.
+		want := resolvedEntry
+		want.WatchStreakMissing = true
+		if entry, _ := h.cache.Get("alice"); !sameEntry(entry, want) {
+			t.Errorf("cached entry = %+v, want %+v", entry, want)
+		}
+		if !alice.WatchPointsLastEarned.Equal(testNow) {
+			t.Errorf("WatchPointsLastEarned = %v, want %v", alice.WatchPointsLastEarned, testNow)
 		}
 	})
 
@@ -203,7 +216,7 @@ func TestMiner_handlePubSubGain(t *testing.T) {
 		if alice.Stream.WatchStreakMissing {
 			t.Errorf("WatchStreakMissing = true, want false")
 		}
-		if entry, _ := h.cache.Get("alice"); entry != resolvedEntry {
+		if entry, _ := h.cache.Get("alice"); !sameEntry(entry, resolvedEntry) {
 			t.Errorf("cached entry = %+v, want %+v", entry, resolvedEntry)
 		}
 	})
@@ -218,7 +231,7 @@ func TestMiner_handlePubSubGain(t *testing.T) {
 		if alice.ChannelPoints != 550 {
 			t.Errorf("ChannelPoints = %d, want 550", alice.ChannelPoints)
 		}
-		if entry, _ := h.cache.Get("alice"); entry != resolvedEntry {
+		if entry, _ := h.cache.Get("alice"); !sameEntry(entry, resolvedEntry) {
 			t.Errorf("cached entry = %+v, want %+v", entry, resolvedEntry)
 		}
 	})

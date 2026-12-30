@@ -33,6 +33,16 @@ type Streamer struct {
 	// ChannelPointsDisabled is set when the channel has channel points turned off,
 	// so watching it for a watch streak earns nothing.
 	ChannelPointsDisabled bool `json:"-"`
+
+	// The watch streak as the channel's reward list last gave it. The length is
+	// zero when unknown or when there is no streak.
+	WatchStreakLength        int       `json:"-"`
+	WatchStreakExpiresAt     time.Time `json:"-"`
+	WatchStreakAchievementAt time.Time `json:"-"`
+	// WatchPointsLastEarned is when watching the channel last earned points
+	// (WATCH or WATCH_STREAK). Twitch seems to end a streak about 30 days
+	// after it.
+	WatchPointsLastEarned time.Time `json:"-"`
 }
 
 type ActiveMultiplier struct {

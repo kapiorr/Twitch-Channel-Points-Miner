@@ -154,3 +154,53 @@ func TestClient_RecoverStreak_Search(t *testing.T) {
 		}
 	})
 }
+
+func TestClient_HasClipOrVodFor(t *testing.T) {
+	t.Run("a clip of the stream from the last day", func(t *testing.T) {
+		client, fake := setup(t)
+		serveNothingToWatch(fake.twitch)
+		fake.twitch.answer("ClipsCards__User", clipsVariables("LAST_DAY", ""), ok(clipPage("live-1", "c1", false)))
+
+		found, err := client.HasClipOrVodFor(newStreamer(), "live-1")
+
+		if err != nil || !found {
+			t.Errorf("HasClipOrVodFor = %t, %v, want true, no error", found, err)
+		}
+		if len(fake.twitch.Tracked) != 0 {
+			t.Errorf("events tracked = %v, want none: nothing is watched", fake.twitch.Tracked)
+		}
+	})
+
+	t.Run("a vod of the stream", func(t *testing.T) {
+		client, fake := setup(t)
+		serveNothingToWatch(fake.twitch)
+		fake.twitch.answer("FilterableVideoTower_Videos", videosVariables(""), ok(videoPage("live-1")))
+
+		found, err := client.HasClipOrVodFor(newStreamer(), "live-1")
+
+		if err != nil || !found {
+			t.Errorf("HasClipOrVodFor = %t, %v, want true, no error", found, err)
+		}
+	})
+
+	t.Run("only clips and vods of other streams", func(t *testing.T) {
+		client, fake := setup(t)
+		serveNothingToWatch(fake.twitch)
+		fake.twitch.answer("ClipsCards__User", clipsVariables("LAST_DAY", ""), ok(clipPage("older", "c1", false)))
+		fake.twitch.answer("FilterableVideoTower_Videos", videosVariables(""), ok(videoPage("older")))
+
+		found, err := client.HasClipOrVodFor(newStreamer(), "live-1")
+
+		if err != nil || found {
+			t.Errorf("HasClipOrVodFor = %t, %v, want false, no error", found, err)
+		}
+	})
+
+	t.Run("no broadcast id", func(t *testing.T) {
+		client, _ := setup(t)
+
+		if _, err := client.HasClipOrVodFor(newStreamer(), ""); err == nil {
+			t.Errorf("HasClipOrVodFor error = nil, want one")
+		}
+	})
+}

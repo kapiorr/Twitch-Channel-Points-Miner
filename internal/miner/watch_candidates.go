@@ -44,6 +44,7 @@ func (m *Miner) watchCandidates(streamers []*domain.Streamer, now time.Time) []w
 		if excluded {
 			continue
 		}
+		rank -= streakRiskBoost(s, now)
 		game := ""
 		if s.Stream != nil {
 			game = domain.GameKey(s.Stream.GameName())
@@ -123,4 +124,44 @@ func (m *Miner) refreshStreamForPreference(streamer *domain.Streamer) {
 		return
 	}
 	m.syncStreakSince(streamer, before)
+}
+
+// streakAtRiskAge is how long without points from watching makes a streak worth
+// a boost: Twitch seems to end it about 30 days after the last such points.
+const streakAtRiskAge = 20 * 24 * time.Hour
+
+// streakRiskBoost is how far up the watch ranking a streamer moves because the
+// streak still to earn on the current stream is at risk; it lowers the rank,
+// and so beats game_priority. Only a stream whose streak is not earned yet
+// gets one. The weights follow mpforce1/0x8fv's PR 70.
+func streakRiskBoost(s *domain.Streamer, now time.Time) int {
+	if s == nil || s.Stream == nil || s.CompletedWatchStreak || !s.Stream.WatchStreakMissing {
+		return 0
+	}
+	switch {
+	case s.WatchStreakLength >= 2:
+		boost := 0
+		if !s.WatchStreakExpiresAt.IsZero() {
+			// The streak is expiring.
+			boost += 8
+		}
+		if !s.WatchStreakAchievementAt.IsZero() && now.Sub(s.WatchStreakAchievementAt) > streakAtRiskAge {
+			// Not extended in a long time.
+			boost += 4
+		} else if !s.WatchPointsLastEarned.IsZero() && now.Sub(s.WatchPointsLastEarned) > streakAtRiskAge {
+			// The achievement time moves to the end of a missed stream when a
+			// streak is saved, so the last points from watching are what Twitch
+			// goes by.
+			boost += 4
+		}
+		if s.Stream.IsMissingClipsAndVods {
+			// A miss on this stream could not be saved later.
+			boost += 2
+		}
+		return boost
+	case s.WatchStreakLength == 1:
+		// One more stream makes it long enough to be saved when missed.
+		return 1
+	}
+	return 0
 }

@@ -555,3 +555,57 @@ func TestWarmStartCache_ResolvedEntryFor(t *testing.T) {
 		}
 	})
 }
+
+func TestWarmStartCache_watchPointsLastEarned(t *testing.T) {
+	earned := checkedAt.Add(-48 * time.Hour)
+
+	t.Run("kept across a save and a load", func(t *testing.T) {
+		path := cachePath(t)
+		cache := NewWarmStartCache("account", path)
+		streamer := liveStreamer("streamer")
+		streamer.WatchPointsLastEarned = earned
+		cache.UpdateFromStreamer(streamer, checkedAt)
+		if err := cache.SaveIfDirty(); err != nil {
+			t.Fatalf("SaveIfDirty() error = %v, want nil", err)
+		}
+
+		got, ok := LoadWarmStartCache(path, "account").Get("streamer")
+
+		if !ok || got.WatchPointsLastEarned == nil || !got.WatchPointsLastEarned.Equal(earned) {
+			t.Errorf("WatchPointsLastEarned = %v, want %v", got.WatchPointsLastEarned, earned)
+		}
+	})
+
+	t.Run("an update that does not know it keeps the one an earlier run saw", func(t *testing.T) {
+		cache := NewWarmStartCache("account", cachePath(t))
+		streamer := liveStreamer("streamer")
+		streamer.WatchPointsLastEarned = earned
+		cache.UpdateFromStreamer(streamer, checkedAt)
+
+		cache.UpdateFromStreamer(liveStreamer("streamer"), checkedAt.Add(time.Minute))
+
+		got, _ := cache.Get("streamer")
+		if got.WatchPointsLastEarned == nil || !got.WatchPointsLastEarned.Equal(earned) {
+			t.Errorf("WatchPointsLastEarned = %v, want %v", got.WatchPointsLastEarned, earned)
+		}
+	})
+
+	t.Run("an unchanged update leaves the cache clean", func(t *testing.T) {
+		path := cachePath(t)
+		cache := NewWarmStartCache("account", path)
+		streamer := liveStreamer("streamer")
+		streamer.WatchPointsLastEarned = earned
+		cache.UpdateFromStreamer(streamer, checkedAt)
+		if err := cache.SaveIfDirty(); err != nil {
+			t.Fatalf("SaveIfDirty() error = %v, want nil", err)
+		}
+		again := liveStreamer("streamer")
+		again.WatchPointsLastEarned = earned.In(time.FixedZone("CET", 3600))
+
+		cache.UpdateFromStreamer(again, checkedAt)
+
+		if cache.dirty {
+			t.Errorf("cache is dirty after an update with the same time in another zone")
+		}
+	})
+}

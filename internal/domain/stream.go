@@ -28,6 +28,10 @@ type Stream struct {
 	StreamUpAt         time.Time
 	lastUpdate         time.Time
 	lastMinuteUpdate   time.Time
+
+	// IsMissingClipsAndVods is set when no clip or vod of this stream could be
+	// found, so a streak missed on it could not be saved later.
+	IsMissingClipsAndVods bool
 }
 
 func NewStream() *Stream {

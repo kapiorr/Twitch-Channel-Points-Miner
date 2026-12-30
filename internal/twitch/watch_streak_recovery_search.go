@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/kWAYTV/twitch-points-miner/internal/domain"
 	"github.com/kWAYTV/twitch-points-miner/internal/twitchapi"
 )
 
@@ -54,4 +55,37 @@ func (r *streakRecovery) watchMissedFrom(source string) (saved, settled bool, er
 		r.logf("empty %s edges but hasNextPage == true with cursor %s", mode, cursor)
 	}
 	return false, false, nil
+}
+
+// HasClipOrVodFor reports whether the streamer has a clip or a vod of the
+// stream with this broadcast id, so a streak missed on that stream could be
+// saved later by watching it. Nothing is watched.
+func (t *Client) HasClipOrVodFor(streamer *domain.Streamer, broadcastID string) (bool, error) {
+	if streamer == nil || streamer.Username == "" || broadcastID == "" {
+		return false, fmt.Errorf("missing streamer or broadcast id")
+	}
+	r := &streakRecovery{client: t, streamer: streamer}
+	for _, source := range []string{"LAST_DAY", "LAST_WEEK", "videos"} {
+		mode, op := r.listing(source)
+		found := false
+		end, err := t.eachEdge(op, "data.user."+mode, func(edge map[string]interface{}) (bool, error) {
+			node, _ := edge["node"].(map[string]interface{})
+			broadcastIdentifier, _ := node["broadcastIdentifier"].(map[string]interface{})
+			if id, _ := broadcastIdentifier["id"].(string); id == broadcastID {
+				found = true
+				return true, nil
+			}
+			return false, nil
+		})
+		if err != nil {
+			return false, err
+		}
+		if found {
+			return true, nil
+		}
+		if end == pagesMissing {
+			return false, fmt.Errorf("missing %s data for channel %s", mode, streamer.ChannelID)
+		}
+	}
+	return false, nil
 }
