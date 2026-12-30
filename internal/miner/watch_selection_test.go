@@ -473,6 +473,30 @@ func TestMiner_pickStreamersToWatch_dropsWatchAlone(t *testing.T) {
 		assertPicked(t, got, "bob")
 	})
 
+	t.Run("a watch streak still to earn on the other pick keeps both streams", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"STREAK", "ORDER"}, DropsWatchAlone: true})
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := streakStreamer("bob", "2", "Chess", 0)
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "bob", "alice")
+		if h.miner.dropsAloneFor != "" {
+			t.Errorf("dropsAloneFor = %q while a streak is still to earn", h.miner.dropsAloneFor)
+		}
+	})
+
+	t.Run("once the streak is earned the drops stream is watched alone", func(t *testing.T) {
+		h := setup(t, Options{WatchPriority: []string{"STREAK", "ORDER"}, DropsWatchAlone: true})
+		alice := dropsStreamer("alice", "1", "Tarkov")
+		bob := streakStreamer("bob", "2", "Chess", 0)
+		bob.Stream.WatchStreakMissing = false // Twitch already counted this stream's streak
+
+		got := h.miner.pickStreamersToWatch([]*domain.Streamer{alice, bob})
+
+		assertPicked(t, got, "alice")
+	})
+
 	t.Run("off, two streams are watched as before", func(t *testing.T) {
 		h := setup(t, Options{WatchPriority: []string{"ORDER"}})
 		alice := dropsStreamer("alice", "1", "Tarkov")

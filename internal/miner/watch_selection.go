@@ -200,6 +200,12 @@ func (m *Miner) watchDropsAlone(slots *watchSlots, streamers []*domain.Streamer)
 		if m.twitch != nil && m.twitch.NoDropProgressLeftFor(s.Stream.GameName()) {
 			continue
 		}
+		// A watch streak still to earn on the other pick comes first: it takes
+		// only a few minutes of the second slot, and a lost streak cannot be
+		// made up later, while the drops just wait those minutes.
+		if m.otherPickNeedsStreak(slots, c.idx) {
+			return
+		}
 		alone = m.styledStreamerName(s)
 		if len(slots.picked) > 1 {
 			slots.picked = []int{c.idx}
@@ -208,6 +214,20 @@ func (m *Miner) watchDropsAlone(slots *watchSlots, streamers []*domain.Streamer)
 		}
 		return
 	}
+}
+
+// otherPickNeedsStreak reports whether a pick other than keep still has its
+// watch streak to earn, or is in the middle of earning it.
+func (m *Miner) otherPickNeedsStreak(slots *watchSlots, keep int) bool {
+	for _, idx := range slots.picked {
+		if idx == keep {
+			continue
+		}
+		if slots.byIdx[idx].isStreakReady || slots.reasons[idx] == "ACTIVE_STREAK" {
+			return true
+		}
+	}
+	return false
 }
 
 // noteDropsAlone logs when watching alone for drops starts, moves to another
