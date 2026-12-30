@@ -218,6 +218,7 @@ func TestClient_SendMinuteWatched(t *testing.T) {
 			"debug: Client version updated to " + buildID,
 			"debug: GQL VideoPlayerStreamInfoOverlayChannel (stream info) | Status 200",
 			"debug: GQL PlaybackAccessToken (playback token) | Status 200",
+			"debug: Stream segments for Streamer: 3 of 3 fetched",
 			"debug: Send minute watched payload to streamer (https://spade.example/track)",
 			"debug: Minute watched response for streamer: 204 ",
 		}
@@ -237,6 +238,7 @@ func TestClient_SendMinuteWatched(t *testing.T) {
 			"debug: Client version updated to " + buildID,
 			"debug: GQL VideoPlayerStreamInfoOverlayChannel (stream info) | Status 200",
 			"debug: GQL PlaybackAccessToken (playback token) | Status 200",
+			"debug: Stream segments for Streamer1: 3 of 3 fetched",
 			"debug: Send minute watched payload",
 			"debug: Minute watched response: 204",
 		}

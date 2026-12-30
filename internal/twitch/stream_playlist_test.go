@@ -199,6 +199,24 @@ func TestClient_SendMinuteWatched_Playlist(t *testing.T) {
 		}
 	})
 
+	t.Run("a failing segment, debug logging on", func(t *testing.T) {
+		client, fake := setup(t)
+		fake.logger.Debug = true
+		serveLiveStream(fake.twitch)
+		fake.twitch.serve(secondSegment, code(403, ""))
+
+		_ = client.SendMinuteWatched(newWatchedStreamer())
+
+		want := "debug: Stream segments for Streamer: 1 of 3 fetched, stopped at a failed one"
+		found := false
+		for _, line := range fake.logger.Lines {
+			found = found || line == want
+		}
+		if !found {
+			t.Errorf("logged %q, want a line %q", fake.logger.Lines, want)
+		}
+	})
+
 	t.Run("every minute asks for all the segments again", func(t *testing.T) {
 		client, fake := setup(t)
 		serveLiveStream(fake.twitch)

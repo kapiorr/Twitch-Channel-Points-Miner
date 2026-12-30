@@ -104,12 +104,14 @@ func (t *Client) sendWatchPlaylist(streamer *domain.Streamer) error {
 	// looks like a tenth of the stream watched, and drops barely move.
 	segmentCtx, cancelSegments := context.WithTimeout(context.Background(), segmentsTimeout)
 	defer cancelSegments()
-	for _, segment := range segments {
+	for i, segment := range segments {
 		if err := t.headSegment(segmentCtx, segment); err != nil {
+			t.debugf("Stream segments for %s: %d of %d fetched, stopped at a failed one", t.anonymizer.Shown(streamer), i, len(segments))
 			streamer.Stream.PlaylistURL = ""
 			return err
 		}
 	}
+	t.debugf("Stream segments for %s: %d of %d fetched", t.anonymizer.Shown(streamer), len(segments), len(segments))
 	return nil
 }
 
