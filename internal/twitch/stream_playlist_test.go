@@ -163,14 +163,58 @@ func TestClient_SendMinuteWatched_Playlist(t *testing.T) {
 		if want := []string{"error: minute watch Streamer: stream segment returned status 503"}; !equal(fake.logger.Lines, want) {
 			t.Errorf("logged %q, want %q", fake.logger.Lines, want)
 		}
-		if want := []string{"https://video.example/media/three.ts"}; !equal(fake.twitch.Watched, want) {
-			t.Errorf("segments asked for = %v, want %v", fake.twitch.Watched, want)
+		if !equal(fake.twitch.Watched, allSegments) {
+			t.Errorf("segments asked for = %v, want %v", fake.twitch.Watched, allSegments)
 		}
 		if streamer.Stream.PlaylistURL != "" {
 			t.Errorf("playlist URL = %q, want it forgotten", streamer.Stream.PlaylistURL)
 		}
 		if !equal(fake.twitch.Tracked, tracked) {
 			t.Errorf("events tracked = %v, want %v", fake.twitch.Tracked, tracked)
+		}
+	})
+
+	t.Run("a failing segment stops the ones after it", func(t *testing.T) {
+		client, fake := setup(t)
+		serveLiveStream(fake.twitch)
+		fake.twitch.serve(firstSegment, code(403, ""))
+		streamer := newWatchedStreamer()
+
+		err := client.SendMinuteWatched(streamer)
+
+		if err != nil {
+			t.Fatalf("SendMinuteWatched error = %v, want none", err)
+		}
+		if want := []string{"https://video.example/media/one.ts"}; !equal(fake.twitch.Watched, want) {
+			t.Errorf("segments asked for = %v, want %v", fake.twitch.Watched, want)
+		}
+		if want := []string{"error: minute watch Streamer: stream segment returned status 403"}; !equal(fake.logger.Lines, want) {
+			t.Errorf("logged %q, want %q", fake.logger.Lines, want)
+		}
+		if streamer.Stream.PlaylistURL != "" {
+			t.Errorf("playlist URL = %q, want it forgotten", streamer.Stream.PlaylistURL)
+		}
+		if !equal(fake.twitch.Tracked, tracked) {
+			t.Errorf("events tracked = %v, want %v", fake.twitch.Tracked, tracked)
+		}
+	})
+
+	t.Run("every minute asks for all the segments again", func(t *testing.T) {
+		client, fake := setup(t)
+		serveLiveStream(fake.twitch)
+		streamer := newWatchedStreamer()
+		if err := client.SendMinuteWatched(streamer); err != nil {
+			t.Fatalf("first SendMinuteWatched error = %v, want none", err)
+		}
+
+		err := client.SendMinuteWatched(streamer)
+
+		if err != nil {
+			t.Fatalf("SendMinuteWatched error = %v, want none", err)
+		}
+		want := append(append([]string{}, allSegments...), allSegments...)
+		if !equal(fake.twitch.Watched, want) {
+			t.Errorf("segments asked for = %v, want %v", fake.twitch.Watched, want)
 		}
 	})
 
