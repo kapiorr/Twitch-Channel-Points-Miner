@@ -4,9 +4,13 @@
 
 `Twitch login expired: restart the miner and enter the new code at twitch.tv/activate`, also sent as a `LOGIN_EXPIRED` notification, means Twitch answers every request with a refusal. Nothing is earned until you log in again: restart the miner and enter the code it prints.
 
+## Twitch cannot be reached
+
+`Could not start: ... Trying again in 30s.` means Twitch did not answer when the miner started. It keeps trying, up to ten minutes apart, with the saved login. `could not look up <streamer>, trying again later` means the same for one streamer: the others are mined meanwhile, and this one joins once Twitch answers.
+
 ## The login code expired, or I want another account
 
-Restart the miner to get a new code. To log in from scratch or with a different account, delete `cookies/<username>.json` and restart. In Docker the file is in `./data/cookies/`.
+A new code is shown by itself after the old one expired. To log in from scratch or with a different account, delete `cookies/<username>.json` and restart. In Docker the file is in `./data/cookies/`.
 
 ## The container cannot write to `./data`
 
@@ -42,11 +46,14 @@ To stop collecting drops for a game, put it in `game_exclude`. To go after drops
 
 ## The miner stops with `invalid config`
 
-Either `config.json` is not valid JSON, and the message says where (the usual causes are a missing or trailing comma and a missing quote), or a setting has a value the miner does not know, such as a mistyped strategy. Then the message names the setting and lists what it accepts:
+Either `config.json` is not valid JSON, and the message says where (the usual causes are a missing or trailing comma and a missing quote), or a setting has a value the miner does not know, such as a mistyped strategy, or a number that makes no sense for it. Then the message names the setting and says what it accepts:
 
 ```
 invalid config: bet.strategy "KELY" is not one of KELLY, SMART, MOST_VOTED, ...
+invalid config: bet.delay 6 is not between 0 and 1, which delay_mode PERCENTAGE needs
 ```
+
+The second one means a delay in seconds: set `delay_mode` to `FROM_END` or `FROM_START` as well, or write the delay as a fraction such as `0.75`.
 
 Capitals and spaces do not matter; the spelling does. The same mistake made while the miner is running does not stop it: the change is ignored, with the same message, until the file is fixed. If you would rather start again, move the file away and the next start writes a fresh one.
 
@@ -79,7 +86,7 @@ Set `timezone` in `config.json` to an IANA name such as `Europe/Madrid`. In Dock
 ## I need more detail in the logs
 
 - `show_watch_queue` explains who is being watched and why.
-- `save_logs` also writes the console output to `log/<username>.log`.
-- `"debug": true` adds a summary of each request. `"debug": "full"` also adds full payloads, which include private data: do not share them unredacted. Full payloads are left out while `anonymize_logs` is on.
+- `save_logs` also writes the console output to `log/<username>.log`. At 20 MB the file is set aside as `<username>.log.1`, replacing the one before it.
+- `"debug": true` adds a summary of each request. `"debug": "full"` also adds full payloads, which include private data: do not share them unredacted. Versions before this one also wrote the login token there: if you shared such a log, disconnect the login at [twitch.tv/settings/connections](https://www.twitch.tv/settings/connections) and log in again. Full payloads are left out while `anonymize_logs` is on.
 
 When reporting a bug, turn on `anonymize_logs` to replace streamer names and balances with stand-ins before you paste a log.

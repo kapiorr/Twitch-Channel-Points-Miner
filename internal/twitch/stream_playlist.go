@@ -53,7 +53,8 @@ func parseStreamPlaylist(address *url.URL, body io.Reader) ([]*url.URL, error) {
 	return entries, nil
 }
 
-// check listed media segments
+// sendWatchPlaylist plays a little of the stream the way a player does: it
+// reads the playlist and asks for the segments in it.
 func (t *Client) sendWatchPlaylist(streamer *domain.Streamer) error {
 	masterURL := ""
 	if streamer.Stream.PlaylistURL == "" {
@@ -98,28 +99,39 @@ func (t *Client) sendWatchPlaylist(streamer *domain.Streamer) error {
 		streamer.Stream.PlaylistURL = ""
 		return err
 	}
-	// Twitch counts drop minutes from the segments a player fetches, so every
-	// segment the playlist lists is asked for, as a player that keeps up with
-	// the stream would. Asking only for the newest one every twenty seconds
-	// looks like a tenth of the stream watched, and drops barely move.
-	segmentCtx, cancelSegments := context.WithTimeout(context.Background(), segmentsTimeout)
-	defer cancelSegments()
-	for i, segment := range segments {
-		if err := t.headSegment(segmentCtx, segment); err != nil {
-			t.debugf("Stream segments for %s: %d of %d fetched, stopped at a failed one", t.anonymizer.Shown(streamer), i, len(segments))
-			streamer.Stream.PlaylistURL = ""
-			return err
-		}
+	if err := t.requestSegments(t.anonymizer.Shown(streamer), segments); err != nil {
+		streamer.Stream.PlaylistURL = ""
+		return err
 	}
-	t.debugf("Stream segments for %s: %d of %d fetched", t.anonymizer.Shown(streamer), len(segments), len(segments))
 	return nil
 }
 
-// segmentsTimeout bounds asking for all the segments of one playlist. A
-// playlist lists about fifteen; HEAD requests carry no video, so each is quick.
-const segmentsTimeout = 15 * time.Second
+// segmentsTimeout bounds asking for all the segments of one playlist.
+const segmentsTimeout = 10 * time.Second
 
-func (t *Client) headSegment(ctx context.Context, segment *url.URL) error {
+// requestSegments asks for every segment, as a player fetches them. Drops
+// advance by the video that is fetched, so the newest one alone is not enough.
+// Only the headers are asked for, not the video. A connection too slow for the
+// whole list still counts for the segments it got to.
+func (t *Client) requestSegments(name string, segments []*url.URL) error {
+	ctx, cancel := context.WithTimeout(context.Background(), segmentsTimeout)
+	defer cancel()
+	for i, segment := range segments {
+		err := t.requestSegment(ctx, segment)
+		if i > 0 && errors.Is(err, context.DeadlineExceeded) {
+			t.debugf("Stream segments for %s: %d of %d fetched before the time ran out", name, i, len(segments))
+			return nil
+		}
+		if err != nil {
+			t.debugf("Stream segments for %s: %d of %d fetched, stopped at a failed one", name, i, len(segments))
+			return err
+		}
+	}
+	t.debugf("Stream segments for %s: %d of %d fetched", name, len(segments), len(segments))
+	return nil
+}
+
+func (t *Client) requestSegment(ctx context.Context, segment *url.URL) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, segment.String(), nil)
 	if err != nil {
 		return errors.New("invalid stream segment URL")

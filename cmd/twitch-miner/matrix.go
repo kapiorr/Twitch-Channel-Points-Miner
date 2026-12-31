@@ -1,8 +1,6 @@
 package main
 
 import (
-	"github.com/kWAYTV/twitch-points-miner/internal/events"
-	"github.com/kWAYTV/twitch-points-miner/internal/logging"
 	"github.com/kWAYTV/twitch-points-miner/internal/notify"
 )
 
@@ -33,14 +31,10 @@ func (c matrixConfig) settings() notify.MatrixSettings {
 
 // startMatrix sends logged events to a Matrix room when a homeserver, an access
 // token and a room are configured.
-func startMatrix(cfg matrixConfig) {
+func startMatrix(cfg matrixConfig) *notify.Queue {
 	notifier := notify.NewMatrixNotifier(cfg.settings())
 	if notifier == nil {
-		// A reloaded config may have turned it off.
-		logging.Subscribe("matrix", nil)
-		return
+		return nil
 	}
-	logging.Subscribe("matrix", func(event events.Event, message notify.Message) {
-		notifier.Send(message, event)
-	})
+	return startNotifying("matrix", notifier)
 }

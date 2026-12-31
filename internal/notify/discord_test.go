@@ -31,6 +31,7 @@ func setupDiscord(t *testing.T, eventNames ...string) (*DiscordWebhook, *notifyt
 	discord := notifytest.NewFakeDiscord(t)
 	log := &fakeLog{}
 	webhook := newDiscordWebhook(DiscordSettings{WebhookAPI: discord.URL, Events: eventNames}, log.Printf)
+	withoutWaits(webhook.delivery)
 	return webhook, discord, log
 }
 
@@ -333,6 +334,7 @@ func TestEscapeMarkdown(t *testing.T) {
 		{"a backtick", "a`b", "a\\`b"},
 		{"a pipe", "a|b", `a\|b`},
 		{"a quote mark", "> a", `\> a`},
+		{"a link under another name", "[twitch.tv/drops](https://evil.example)", `\[twitch.tv/drops\](https://evil.example)`},
 		{"every formatting character", "\\*_~`|>", "\\\\\\*\\_\\~\\`\\|\\>"},
 		{"letters outside ASCII", "Pokémon 👋", "Pokémon 👋"},
 		{"an empty string", "", ""},

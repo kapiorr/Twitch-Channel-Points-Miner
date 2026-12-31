@@ -50,7 +50,7 @@ func (r *streakRecovery) watchMissedFrom(source string) (saved, settled bool, er
 	}
 	switch end {
 	case pagesMissing:
-		return false, false, fmt.Errorf("missing %s data for channel %s", mode, r.streamer.ChannelID)
+		return false, false, fmt.Errorf("missing %s data", mode)
 	case pagesCutShort:
 		r.logf("empty %s edges but hasNextPage == true with cursor %s", mode, cursor)
 	}

@@ -45,7 +45,7 @@ Without Docker, download the binary for your system from [Releases](https://gith
 | [Streamers and watching](docs/streamers.md) | Who gets mined, the two watch slots, streaks, drops, raids, per-streamer overrides. |
 | [Predictions](docs/predictions.md) | Strategies, stake sizing, timing and filters. |
 | [Notifications](docs/notifications.md) | Discord, Telegram and Matrix setup, and the events you can choose. |
-| [Dashboard](docs/dashboard.md) | The web page, remote access, stored history, the JSON API. |
+| [Dashboard](docs/dashboard.md) | The web page, remote access, stored history, the JSON API, metrics. |
 | [Troubleshooting](docs/troubleshooting.md) | Login, permissions, no watch points, drops that are not collected, missing notifications. |
 
 ## Development

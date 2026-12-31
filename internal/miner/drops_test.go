@@ -32,3 +32,12 @@ func TestMiner_shouldClaimDrops(t *testing.T) {
 		})
 	}
 }
+
+func TestMiner_shouldClaimDrops_lateStreamer(t *testing.T) {
+	h := setup(t, Options{StreamerOverrides: map[string]domain.StreamerSettings{"alice": {ClaimDrops: true}}})
+	h.miner.late = []target{{0, "Alice"}}
+
+	if !h.miner.shouldClaimDrops(nil) {
+		t.Error("shouldClaimDrops() = false, want true: alice wants them once found")
+	}
+}

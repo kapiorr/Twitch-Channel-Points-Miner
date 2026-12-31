@@ -37,7 +37,7 @@ func defaultsDecoded() config {
 			FilterCondition: &filterConditionConfig{},
 		},
 		Discord:           discordConfig{Events: []string{}},
-		Dashboard:         dashboardConfig{Enabled: true, Host: "127.0.0.1", Port: 5000},
+		Dashboard:         dashboardConfig{Enabled: true, Host: "127.0.0.1", Port: 5000, AllowedHosts: []string{}},
 		Telegram:          telegramConfig{Events: []string{}},
 		Matrix:            matrixConfig{Events: []string{}},
 		StreamerOverrides: map[string]streamerSettingsConfig{},

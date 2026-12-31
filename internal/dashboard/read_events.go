@@ -6,7 +6,7 @@ import "path/filepath"
 func (s *Store) Events(name string, since int64) ([]Event, error) {
 	var events []Event
 	for _, n := range []string{name, globalName} {
-		err := readLines(filepath.Join(s.dir, n+eventsSuffix), func(line []byte) {
+		err := linesSince(filepath.Join(s.dir, n+eventsSuffix), since, func(line []byte) {
 			e, ok := parseEvent(line)
 			if !ok || e.T < since {
 				return

@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -buildvcs=false -tags timetzdata -ldflags "-s -w -X github.com/kWAYTV/twitch-points-miner/internal/project.Version=${VERSION}" -o /out/twitch-miner ./cmd/twitch-miner \
     && mkdir /out/data
 
-FROM alpine:3.20
+FROM alpine:3.25
 LABEL org.opencontainers.image.source="https://github.com/kWAYTV/twitch-points-miner" \
       org.opencontainers.image.description="Earns Twitch channel points and drops by simulating stream watching" \
       org.opencontainers.image.licenses="CC-BY-NC-4.0"

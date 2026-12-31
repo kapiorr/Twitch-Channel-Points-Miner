@@ -18,6 +18,8 @@ type AnalyticsSink interface {
 	RecordSnapshot(streamer string, points int, online bool)
 	RecordEvent(event, message string)
 	RecordBet(bet prediction.SettledBet)
+	// RecordWatching is told who is being watched from now on.
+	RecordWatching(streamers []string)
 }
 
 const analyticsSnapshotInterval = 5 * time.Minute
@@ -54,22 +56,34 @@ func recordSettledBet(bet prediction.SettledBet) {
 	}
 }
 
+func recordWatching(watched []*domain.Streamer) {
+	sink := currentAnalyticsSink()
+	if sink == nil {
+		return
+	}
+	var names []string
+	for _, streamer := range watched {
+		names = append(names, streamer.Username)
+	}
+	sink.RecordWatching(names)
+}
+
 func (m *Miner) analyticsRecordPoint(streamer *domain.Streamer, delta int, reason string) {
 	if streamer == nil {
 		return
 	}
 	if sink := currentAnalyticsSink(); sink != nil {
-		sink.RecordPoint(streamer.Username, streamer.ChannelPoints, delta, reason)
+		sink.RecordPoint(streamer.Username, streamer.Points(), delta, reason)
 	}
 }
 
 // analyticsSnapshotter records every streamer's balance and online state now and
 // then every five minutes, catching changes that never pass through logPointsDelta.
-func (m *Miner) analyticsSnapshotter(streamers []*domain.Streamer, stop <-chan struct{}) {
+func (m *Miner) analyticsSnapshotter(streamers func() []*domain.Streamer, stop <-chan struct{}) {
 	ticker := time.NewTicker(analyticsSnapshotInterval)
 	defer ticker.Stop()
 	for {
-		m.recordAnalyticsSnapshots(streamers)
+		m.recordAnalyticsSnapshots(streamers())
 		select {
 		case <-stop:
 			return
@@ -82,7 +96,7 @@ func (m *Miner) recordAnalyticsSnapshots(streamers []*domain.Streamer) {
 	if sink := currentAnalyticsSink(); sink != nil {
 		for _, s := range streamers {
 			if s != nil && s.PointsInit {
-				sink.RecordSnapshot(s.Username, s.ChannelPoints, s.IsOnline)
+				sink.RecordSnapshot(s.Username, s.Points(), s.IsOnline)
 			}
 		}
 	}

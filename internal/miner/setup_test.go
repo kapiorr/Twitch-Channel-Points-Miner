@@ -33,8 +33,7 @@ func setup(t *testing.T, options Options) *harness {
 		log:    &bytes.Buffer{},
 		now:    testNow,
 	}
-	m := New(options)
-	m.logger = logging.NewLoggerTo(h.log, options.Logger)
+	m := New(options, logging.NewLoggerTo(h.log, options.Logger))
 	m.twitch = h.twitch
 	m.chat = h.chat
 	m.clock = func() time.Time { return h.now }
@@ -42,6 +41,11 @@ func setup(t *testing.T, options Options) *harness {
 	m.warmStartCache = h.cache
 	h.miner = m
 	return h
+}
+
+// mining is a list of streamers the way the miner's loops ask for it.
+func mining(streamers ...*domain.Streamer) func() []*domain.Streamer {
+	return func() []*domain.Streamer { return streamers }
 }
 
 var logPrefix = regexp.MustCompile(`^\[(\w+)\] \d{2}:\d{2} \d{2}/\d{2}/\d{2}: `)

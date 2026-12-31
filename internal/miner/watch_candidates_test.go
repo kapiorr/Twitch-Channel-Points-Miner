@@ -122,6 +122,17 @@ func TestMiner_watchCandidates(t *testing.T) {
 		}
 	})
 
+	t.Run("the session has ended", func(t *testing.T) {
+		h := setup(t, options)
+		alice := h.live("alice", "1", "Poker")
+		h.miner.stop = make(chan struct{})
+		h.miner.halt()
+
+		if got := h.miner.watchCandidates([]*domain.Streamer{alice}, h.now); len(got) != 0 {
+			t.Errorf("watchCandidates() = %+v, want none", got)
+		}
+	})
+
 	t.Run("a streamer on a priority game with a pending streak", func(t *testing.T) {
 		h := setup(t, options)
 		alice := h.live("alice", "1", "Chess")
@@ -259,7 +270,7 @@ func TestMiner_refreshStreamForPreference(t *testing.T) {
 	options := Options{Username: "account"}
 
 	t.Run("before login", func(t *testing.T) {
-		m := New(Options{})
+		m := New(Options{}, nil)
 		alice := onlineStreamer("alice", "1", "")
 
 		m.refreshStreamForPreference(alice)
@@ -580,7 +591,7 @@ func TestMiner_loadStreamer_watchPointsLastEarned(t *testing.T) {
 	earlier.WatchPointsLastEarned = earned
 	h.cache.UpdateFromStreamer(earlier, testNow)
 
-	got := h.miner.loadStreamer("alice")
+	got, _ := h.miner.loadStreamer("alice")
 
 	if got == nil || !got.WatchPointsLastEarned.Equal(earned) {
 		t.Fatalf("loaded WatchPointsLastEarned = %v, want %v from the cache", got.WatchPointsLastEarned, earned)

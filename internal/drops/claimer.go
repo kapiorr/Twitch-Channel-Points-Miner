@@ -78,10 +78,13 @@ func (c *Claimer) Claim(errorPrefix string) {
 	drops, statuses, err := c.inventory.ClaimAllDropsFromInventoryWithStatuses()
 	if err != nil {
 		c.logger.Printf("%s: %v", errorPrefix, err)
-		return
 	}
-	c.logStatuses(statuses)
-	c.warnUnconnected(statuses)
+	// Without the inventory nothing is known about the games in it. One claim
+	// that failed leaves the rest to report.
+	if err == nil || statuses != nil {
+		c.logStatuses(statuses)
+		c.warnUnconnected(statuses)
+	}
 	c.logClaimed(drops)
 }
 

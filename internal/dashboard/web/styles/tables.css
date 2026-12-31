@@ -1,4 +1,5 @@
-.scroll { overflow-x: auto; }
+/* The space on the left keeps the ring of a dot from being cut off. */
+.scroll { overflow-x: auto; margin-left: -4px; padding-left: 4px; }
 .bt { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
 .bt th, .bt td { padding: 8px 0 8px 24px; border-top: 1px solid var(--hair); text-align: right; white-space: nowrap; vertical-align: top; font-weight: 400; }
 .bt th:first-child, .bt td:first-child { padding-left: 0; text-align: left; }

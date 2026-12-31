@@ -43,12 +43,13 @@ func (p *Client) buildTopics() ([]string, error) {
 	if userID == "" {
 		return nil, fmt.Errorf("no user id for pubsub")
 	}
-	return topicsFor(userID, p.streamers), nil
+	return topicsFor(userID, p.followed(), len(p.bets.Awaited()) > 0), nil
 }
 
 // topicsFor lists the topics to listen to: the account's own, then each
 // streamer's by what its settings ask for. A streamer without a channel ID has none.
-func topicsFor(userID string, streamers []*domain.Streamer) []string {
+// The results of bets already made are awaited even when no more are wanted.
+func topicsFor(userID string, streamers []*domain.Streamer, awaitingResult bool) []string {
 	topics := []string{}
 	seen := make(map[string]struct{})
 
@@ -65,7 +66,7 @@ func topicsFor(userID string, streamers []*domain.Streamer) []string {
 
 	addTopic(topicOf(communityPointsUserTopic, userID))
 
-	shouldListenPredictionUser := false
+	shouldListenPredictionUser := awaitingResult
 	for _, s := range streamers {
 		if s.Settings.MakePredictions {
 			shouldListenPredictionUser = true

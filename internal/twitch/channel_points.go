@@ -16,30 +16,44 @@ func (t *Client) LoadChannelPointsContext(streamer *domain.Streamer) (int, error
 	}
 	name := t.anonymizer.Shown(streamer)
 	channel := resp.Data.Community.Channel
+	if reason := gqlErrors(resp.Errors); reason != "" && (channel == nil || channel.Self == nil) {
+		return 0, fmt.Errorf("no balance for %s: %s", name, reason)
+	}
 	if channel == nil {
 		return 0, fmt.Errorf("channel missing for %s: %w", name, ErrChannelNotFound)
 	}
-	pointsData := channel.Self.CommunityPoints
-	balance := pointsData.Balance
-	streamer.ChannelPoints = balance
-	// Only an explicit isEnabled=false counts: a missing field must not switch streaks off everywhere.
 	enabled := channel.CommunityPointsSettings.IsEnabled
-	disabled := enabled != nil && !*enabled
-	if disabled != streamer.ChannelPointsDisabled {
-		if disabled {
-			t.debugf("channel points are disabled on %s", name)
-		} else {
-			t.debugf("channel points are enabled on %s", name)
+	if channel.Self != nil {
+		// Only an explicit isEnabled=false counts: a missing field must not switch streaks off everywhere.
+		disabled := enabled != nil && !*enabled
+		if disabled != streamer.ChannelPointsDisabled {
+			if disabled {
+				t.debugf("channel points are disabled on %s", name)
+			} else {
+				t.debugf("channel points are enabled on %s", name)
+			}
 		}
+		streamer.ChannelPointsDisabled = disabled
 	}
-	streamer.ChannelPointsDisabled = disabled
+	if channel.Self == nil || (channel.Self.CommunityPoints == nil && enabled != nil && *enabled) {
+		return 0, fmt.Errorf("no balance for %s in Twitch's answer", name)
+	}
+	pointsData := channel.Self.CommunityPoints
+	if pointsData == nil {
+		// Channel points are off on this channel.
+		streamer.SetPoints(0)
+		streamer.SetMultipliers(nil)
+		return 0, nil
+	}
+	balance := pointsData.Balance
+	streamer.SetPoints(balance)
 	if len(pointsData.ActiveMultipliers) > 0 {
-		streamer.ActiveMultipliers = pointsData.ActiveMultipliers
+		streamer.SetMultipliers(pointsData.ActiveMultipliers)
 	} else {
-		streamer.ActiveMultipliers = nil
+		streamer.SetMultipliers(nil)
 	}
 	if streamer.Settings.CommunityGoals {
-		streamer.CommunityGoals = parseCommunityGoalsJSON(channel.CommunityPointsSettings.Goals)
+		streamer.SetGoals(parseCommunityGoalsJSON(channel.CommunityPointsSettings.Goals))
 		t.ContributeToCommunityGoals(streamer)
 	}
 	if pointsData.AvailableClaim != nil {

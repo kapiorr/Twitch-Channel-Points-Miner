@@ -11,6 +11,5 @@ func (t *Client) ClaimMoment(streamer *domain.Streamer, momentID string) error {
 		return nil
 	}
 	op := twitchapi.GQLOperations.CommunityMomentCalloutClaim.With(map[string]interface{}{"input": map[string]interface{}{"momentID": momentID}})
-	_, err := t.PostGQL(op)
-	return err
+	return t.mutate(op, "claimCommunityMoment")
 }

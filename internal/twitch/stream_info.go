@@ -44,7 +44,7 @@ func (t *Client) fallbackStreamCreatedAt(channelID string) time.Time {
 	}
 	resp, err := t.liveStream(channelID)
 	if err != nil {
-		t.debugf("fallback createdAt lookup failed for channel %s: %v", channelID, err)
+		t.debugf("fallback createdAt lookup failed%s: %v", t.forChannel(channelID), err)
 		return time.Time{}
 	}
 	if resp.Data.User == nil || resp.Data.User.Stream == nil {
@@ -61,7 +61,7 @@ func (t *Client) streamInfoOverlay(username, channelID string) (*streamInfoResul
 		return nil, err
 	}
 	if resp.Data.User == nil {
-		return nil, fmt.Errorf("missing user data for %s: %w", username, ErrChannelNotFound)
+		return nil, fmt.Errorf("missing user data: %w", ErrChannelNotFound)
 	}
 	if resp.Data.User.Stream == nil || resp.Data.User.BroadcastSettings == nil {
 		return nil, ErrStreamerOffline

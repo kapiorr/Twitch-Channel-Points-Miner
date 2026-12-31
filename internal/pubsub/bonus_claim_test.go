@@ -248,3 +248,16 @@ func TestClient_checkPendingClaims(t *testing.T) {
 		}
 	})
 }
+
+func TestClient_checkPendingClaims_stopped(t *testing.T) {
+	h := setup(world{streamers: bettors(), endpoint: "ws://127.0.0.1:1"})
+	stop := make(chan struct{})
+	close(stop)
+	h.client.Start(stop)
+
+	h.client.checkPendingClaims()
+
+	if got := h.effects(); len(got.ContextLoads) != 0 {
+		t.Errorf("loaded %q after the session ended, want nothing", got.ContextLoads)
+	}
+}

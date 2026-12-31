@@ -4,10 +4,11 @@ import "sort"
 
 // ChannelChange is how one streamer's balance moved within a window.
 type ChannelChange struct {
-	Name   string `json:"name"`
-	Points int    `json:"points"`
-	Gain   int    `json:"gain"`
-	Online bool   `json:"online"`
+	Name     string `json:"name"`
+	Points   int    `json:"points"`
+	Gain     int    `json:"gain"`
+	Online   bool   `json:"online"`
+	Watching bool   `json:"watching"`
 }
 
 // overviewResponse is every streamer taken together: the total balance over
@@ -87,7 +88,7 @@ func overviewOf(span window, histories []channelHistory) overviewResponse {
 	channels := make([]ChannelChange, 0, len(histories))
 	for _, h := range histories {
 		start += h.start
-		channels = append(channels, ChannelChange{Name: h.info.Name, Points: h.info.Points, Gain: h.gain(), Online: h.info.Online})
+		channels = append(channels, ChannelChange{Name: h.info.Name, Points: h.info.Points, Gain: h.gain(), Online: h.info.Online, Watching: h.info.Watching})
 	}
 	sort.SliceStable(channels, func(i, j int) bool {
 		if channels[i].Gain != channels[j].Gain {

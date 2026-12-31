@@ -481,7 +481,7 @@ func TestMiner_contextRefresher(t *testing.T) {
 		stop := make(chan struct{})
 		close(stop)
 
-		h.miner.contextRefresher([]*domain.Streamer{alice}, stop)
+		h.miner.contextRefresher(mining(alice), stop)
 
 		if alice.ChannelPoints != 0 {
 			t.Errorf("ChannelPoints = %d, want 0", alice.ChannelPoints)

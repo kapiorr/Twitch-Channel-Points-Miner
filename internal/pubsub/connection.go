@@ -14,8 +14,6 @@ import (
 )
 
 const (
-	// messageWorkers handle incoming messages so a slow one does not stall the socket.
-	messageWorkers = 4
 	// pongTimeout is how long the connection may go without a PONG before it is replaced.
 	pongTimeout = 5 * time.Minute
 	// handshakeTimeout bounds opening the connection.
@@ -42,7 +40,7 @@ func (p *Client) connectAndListen(connIndex int, topics []string, stop <-chan st
 	pingTimer := time.NewTimer(p.randomPingInterval())
 	defer pingTimer.Stop()
 
-	msgCh := make(chan []byte, 256)
+	msgCh := make(chan []byte, messageQueue)
 	workerWG := p.startWorkers(msgCh, stop)
 
 	var readWG sync.WaitGroup
@@ -97,31 +95,6 @@ func (p *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	defer cancel()
 	conn, _, err := websocket.Dial(handshake, p.env.endpoint, nil)
 	return conn, err
-}
-
-// startWorkers handles queued messages until msgCh is closed or stop is.
-func (p *Client) startWorkers(msgCh <-chan []byte, stop <-chan struct{}) *sync.WaitGroup {
-	var workers sync.WaitGroup
-	workers.Add(messageWorkers)
-	for i := 0; i < messageWorkers; i++ {
-		go func() {
-			defer workers.Done()
-			for {
-				select {
-				case <-stop:
-					return
-				case raw, ok := <-msgCh:
-					if !ok {
-						return
-					}
-					if err := p.handleMessage(raw, nil); err != nil {
-						p.logger.Errorf("PubSub message error: %v", err)
-					}
-				}
-			}
-		}()
-	}
-	return &workers
 }
 
 // keepAlive pings on a jittered interval and returns when the context ends,

@@ -11,8 +11,8 @@ func (p *Client) processPlaybackMessage(topic string, payload map[string]interfa
 	if channelID == "" {
 		return nil
 	}
-	streamer, ok := p.streamerMap[channelID]
-	if !ok {
+	streamer := p.streamer(channelID)
+	if streamer == nil {
 		return nil
 	}
 	if p.onPresence == nil {
@@ -33,6 +33,10 @@ func (p *Client) processPlaybackMessage(topic string, payload map[string]interfa
 			return nil
 		}
 		if justWentOffline(streamer.OfflineAt, p.env.now()) {
+			return nil
+		}
+		if streamer.IsOnline {
+			// Known already: nothing to ask Twitch about.
 			return nil
 		}
 		live, err := p.account.IsStreamLive(streamer.ChannelID)

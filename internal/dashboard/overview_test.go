@@ -137,7 +137,7 @@ func TestGET_api_overview(t *testing.T) {
 		want := `{"name":"","range":"24h","from":1699913720000,"to":1700000120000,` +
 			`"series":[[1699913720000,1500],[1700000000000,1500],[1700000060000,1510],[1700000120000,1510]],` +
 			`"events":[],"events_truncated":false,"stats":{"start":1500,"end":1510,"gain":10,"min":1500,"max":1510},` +
-			`"channels":[{"name":"alice","points":1010,"gain":10,"online":false},{"name":"bob","points":500,"gain":0,"online":true}]}`
+			`"channels":[{"name":"alice","points":1010,"gain":10,"online":false,"watching":false},{"name":"bob","points":500,"gain":0,"online":true,"watching":false}]}`
 		if got := string(body); got != want {
 			t.Errorf("body = %s, want %s", got, want)
 		}

@@ -78,9 +78,15 @@ func seed(store *dashboard.Store, c *clock) {
 		}
 	}
 	c.live = true
+	// The miner watches two channels at a time.
+	var watched []string
 	for _, ch := range channels {
 		store.RecordSnapshot(ch.name, ch.points, ch.online)
+		if ch.online && len(watched) < 2 {
+			watched = append(watched, ch.name)
+		}
 	}
+	store.RecordWatching(watched)
 }
 
 // tick moves one channel on by one step. Now and then a stream is skipped

@@ -11,6 +11,7 @@ import (
 	"github.com/kWAYTV/twitch-points-miner/internal/humanize"
 	"github.com/kWAYTV/twitch-points-miner/internal/logging"
 	"github.com/kWAYTV/twitch-points-miner/internal/privacy"
+	"github.com/kWAYTV/twitch-points-miner/internal/stoppable"
 	"github.com/kWAYTV/twitch-points-miner/internal/streak"
 )
 
@@ -31,11 +32,16 @@ type Miner struct {
 	startedAt         time.Time
 	twitch            twitchAPI
 	clock             func() time.Time
-	streamers         []*domain.Streamer
-	initialPoints     map[string]int
-	initialPointsMu   sync.Mutex
-	startingUp        atomic.Bool
-	stop              chan struct{}
+	roster            *roster
+	// late is the streamers that could not be looked up yet.
+	late            []target
+	initialPoints   map[string]int
+	initialPointsMu sync.Mutex
+	startingUp      atomic.Bool
+	// stop ends the session's loops once it is closed; work counts them.
+	stop     chan struct{}
+	stopOnce sync.Once
+	work     stoppable.Group
 	// restart ends the session when it is closed; nil never does.
 	restart             <-chan struct{}
 	watchPriorities     []watchPriority
@@ -61,6 +67,7 @@ type Miner struct {
 	// heartbeatPath is the file the time of each watch round is written to;
 	// empty when no heartbeat is kept.
 	heartbeatPath       string
+	beforeExit          func()
 	activeStreakWatches map[string]streak.ActiveWatch
 	activeStreakMu      sync.Mutex
 }
@@ -89,17 +96,21 @@ type Options struct {
 	// MineFollowers return once it is closed, so that the caller can start
 	// another session, for example with changed settings. Nil never does.
 	Restart <-chan struct{}
+	// BeforeExit runs right before the session ends the program, for example to
+	// send the notifications that are still waiting. Nil does nothing.
+	BeforeExit func()
 }
 
-// New returns a Miner that is ready to Mine. It does not contact Twitch yet.
-func New(options Options) *Miner {
+// New returns a Miner that is ready to Mine and writes to logger. It does not
+// contact Twitch yet.
+func New(options Options, logger *logging.Logger) *Miner {
 	options.StreamerSettings.Default()
 	gamePriority := normalizeNames(options.GamePriority)
 	m := &Miner{
 		Username:            options.Username,
 		StreamerSettings:    options.StreamerSettings,
 		StreamerOverrides:   options.StreamerOverrides,
-		logger:              logging.NewLogger(options.Logger, options.Username),
+		logger:              logger,
 		initialPoints:       make(map[string]int),
 		watchPriorities:     parseWatchPriorities(options.WatchPriority),
 		streamerExclusions:  nameSet(normalizeNames(options.StreamersExclude)),
@@ -115,6 +126,7 @@ func New(options Options) *Miner {
 		human:               humanize.New(options.Humanize),
 		warmStartCachePath:  warmStartCachePathFor(options.Username),
 		heartbeatPath:       options.HeartbeatPath,
+		beforeExit:          options.BeforeExit,
 		restart:             options.Restart,
 		activeStreakWatches: make(map[string]streak.ActiveWatch),
 	}
@@ -138,15 +150,16 @@ func (m *Miner) chatToken() string {
 	return m.twitch.ChatToken()
 }
 
-// Mine runs the miner for an explicit list of streamers. It returns only
-// when Options.Restart ends the session; a signal ends the program.
-func (m *Miner) Mine(streamers []string) {
-	m.run(streamers, false, domain.FollowersOrderASC)
+// Mine runs the miner for an explicit list of streamers. It returns an error
+// when the session could not start, and otherwise only once Options.Restart
+// ends the session; a signal ends the program. A Miner runs one session.
+func (m *Miner) Mine(streamers []string) error {
+	return m.run(streamers, false, domain.FollowersOrderASC)
 }
 
 // MineFollowers runs the miner using the follower list.
-func (m *Miner) MineFollowers(order domain.FollowersOrder) {
-	m.run(nil, true, order)
+func (m *Miner) MineFollowers(order domain.FollowersOrder) error {
+	return m.run(nil, true, order)
 }
 
 func (m *Miner) filterExcludedTargets(targets []string) ([]string, int) {

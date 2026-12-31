@@ -24,6 +24,7 @@ func setupTelegram(t *testing.T, eventNames ...string) (*TelegramNotifier, *noti
 	telegram := notifytest.NewFakeTelegram(t)
 	log := &fakeLog{}
 	notifier := newTelegramNotifier(TelegramSettings{ChatID: "123456789", Token: telegram.Token, Events: eventNames}, telegram.URL, log.Printf)
+	withoutWaits(notifier.delivery)
 	return notifier, telegram, log
 }
 

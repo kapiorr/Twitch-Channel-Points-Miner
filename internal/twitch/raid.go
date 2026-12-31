@@ -13,6 +13,5 @@ func (t *Client) JoinRaid(streamer *domain.Streamer, raidID string) error {
 		return fmt.Errorf("missing raid id")
 	}
 	op := twitchapi.GQLOperations.JoinRaid.With(map[string]interface{}{"input": map[string]interface{}{"raidID": raidID}})
-	_, err := t.PostGQL(op)
-	return err
+	return t.mutate(op, "joinRaid")
 }

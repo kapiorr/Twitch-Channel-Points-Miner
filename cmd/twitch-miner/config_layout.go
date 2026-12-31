@@ -61,6 +61,6 @@ var configLayout = &layout{
 		"discord":            {groups: [][]string{{"webhook", "events"}}},
 		"telegram":           {groups: [][]string{{"token", "chat_id", "events", "silent"}}},
 		"matrix":             {groups: [][]string{{"homeserver", "access_token", "room_id", "events"}}},
-		"dashboard":          {groups: [][]string{{"enabled", "host", "port"}}},
+		"dashboard":          {groups: [][]string{{"enabled", "host", "port", "allowed_hosts"}}},
 	},
 }

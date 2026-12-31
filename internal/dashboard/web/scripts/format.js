@@ -8,3 +8,6 @@ const dfLong = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'sho
 const dfTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 const dfClock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const dfTip = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+// Whether a channel is live, and whether the miner is watching it right now.
+const presence = s => s.watching ? 'Watching' : s.online ? 'Online' : 'Offline';
+const dotOf = s => el('span', { className: 'dot' + (s.online ? ' on' : '') + (s.watching ? ' watched' : '') });

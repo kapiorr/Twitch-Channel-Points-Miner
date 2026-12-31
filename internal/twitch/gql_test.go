@@ -143,7 +143,7 @@ func TestClient_PostGQL(t *testing.T) {
 			t.Errorf("PostGQL = %v, want %v", got, want)
 		}
 		want := []string{
-			"deep: GQL JoinRaid | Status 200 | Headers: map[Authorization:[OAuth token] Client-Id:[ue6666qo983tsx6so1t0vnawi233wa] Client-Session-Id:[session] Client-Version:[" + buildID + "] Content-Type:[application/json] User-Agent:[agent] X-Device-Id:[device]]" +
+			"deep: GQL JoinRaid | Status 200 | Headers: map[Authorization:[hidden] Client-Id:[ue6666qo983tsx6so1t0vnawi233wa] Client-Session-Id:[session] Client-Version:[" + buildID + "] Content-Type:[application/json] User-Agent:[agent] X-Device-Id:[device]]" +
 				` | Request: {"operationName":"JoinRaid","variables":{"input":{"raidID":"raid-1"}},"extensions":{"persistedQuery":{"version":0,"sha256Hash":""}}} | Response: {"data":{}}`,
 		}
 		if !equal(fake.logger.Lines, want) {

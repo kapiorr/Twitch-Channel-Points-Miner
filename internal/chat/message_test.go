@@ -76,14 +76,16 @@ func TestMentions(t *testing.T) {
 		{"the bare name in capitals, bare names counted", "TARGET is cool", "target", true, true},
 		{"someone else", "hello @other there", "target", false, false},
 		{"someone else, bare names counted", "hello @other there", "target", true, false},
-		{"a longer name that starts with it", "hello @target2", "target", false, true},
-		{"the name inside a word, bare names counted", "retargeting ads", "target", true, true},
+		{"a longer name that starts with it", "hello @target2", "target", false, false},
+		{"the name inside a word, bare names counted", "retargeting ads", "target", true, false},
 		{"the whole message is the mention", "@target", "target", false, true},
 		{"an empty message", "", "target", false, false},
 		{"an empty message, bare names counted", "", "target", true, false},
 		{"a name outside ASCII", "cześć @żółw", "żółw", false, true},
-		{"no username, a message with an @", "hello @other", "", false, true},
-		{"no username, bare names counted", "hello", "", true, true},
+		{"a longer name, then the mention", "@target2 and @target!", "target", false, true},
+		{"a word that ends with the name, bare names counted", "offtarget", "target", true, false},
+		{"no username, a message with an @", "hello @other", "", false, false},
+		{"no username, bare names counted", "hello", "", true, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

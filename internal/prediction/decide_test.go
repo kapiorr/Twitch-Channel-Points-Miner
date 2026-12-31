@@ -191,9 +191,14 @@ func TestSelectOutcome(t *testing.T) {
 			domain.BetSettings{Strategy: domain.StrategySmart}, 1,
 		},
 		{
-			"smart, the two leaders are not the first two: high odds",
+			"smart, two close leaders and a long shot: the leader with the higher odds",
 			[]Outcome{{TotalUsers: 10, PercentageUsers: 10, Odds: 9}, {TotalUsers: 48, PercentageUsers: 48, Odds: 2}, {TotalUsers: 42, PercentageUsers: 42, Odds: 2.3}},
-			domain.BetSettings{Strategy: domain.StrategySmart}, 0,
+			domain.BetSettings{Strategy: domain.StrategySmart}, 2,
+		},
+		{
+			"smart, two close leaders and a long shot: the most voted when its odds are higher",
+			[]Outcome{{TotalUsers: 10, PercentageUsers: 10, Odds: 9}, {TotalUsers: 42, PercentageUsers: 42, Odds: 2}, {TotalUsers: 48, PercentageUsers: 48, Odds: 2.3}},
+			domain.BetSettings{Strategy: domain.StrategySmart}, 2,
 		},
 		{"smart, one outcome", eight[:1], domain.BetSettings{Strategy: domain.StrategySmart}, 0},
 

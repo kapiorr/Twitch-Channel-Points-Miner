@@ -14,12 +14,11 @@ func (p *Client) processClaimAvailable(payload map[string]interface{}, channelID
 	claim, _ := data["claim"].(map[string]interface{})
 	claimID := jsonvalue.String(claim["id"])
 
-	if channelID == "" && len(p.streamerMap) == 1 {
-		for id := range p.streamerMap {
-			channelID = id
-		}
+	streamer := p.streamer(channelID)
+	if followed := p.followed(); channelID == "" && len(followed) == 1 {
+		streamer = followed[0]
+		channelID = streamer.ChannelID
 	}
-	streamer := p.streamerMap[channelID]
 	if streamer == nil {
 		// A bonus on a channel this session doesn't mine, such as one another
 		// session of the account is watching: nothing is wrong.
@@ -62,7 +61,10 @@ func (p *Client) pollPendingClaims(stop <-chan struct{}) {
 }
 
 func (p *Client) checkPendingClaims() {
-	for _, streamer := range p.streamers {
+	for _, streamer := range p.followed() {
+		if p.stopped() {
+			return
+		}
 		if streamer == nil || streamer.Username == "" || streamer.ChannelID == "" {
 			continue
 		}

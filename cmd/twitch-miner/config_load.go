@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 )
 
@@ -19,6 +21,7 @@ func loadOrCreateConfig(path string) (config, error) {
 	// A converted file no longer matches what is on disk, so it is written back
 	// below the way a file in another layout is.
 	migrateSettings(settings)
+	restoreDelayModes(settings)
 	added := fillMissing(settings, defaultConfig())
 	if onDisk == nil || added {
 		if err := writeSettings(path, settings); err != nil {
@@ -48,17 +51,29 @@ func tidySettings(path string, settings map[string]interface{}, onDisk []byte) {
 	_ = writeSettings(path, settings)
 }
 
-// readSettings returns the file as a map, with its bytes as they are on disk.
-// A file that cannot be read counts as missing (nil bytes); one that is not
-// valid JSON is an error.
+// unreadableConfigError is a config file that is there but can't be read. Its
+// settings are unknown, so nothing may be written or used in its place.
+type unreadableConfigError struct{ err error }
+
+func (e unreadableConfigError) Error() string { return e.err.Error() }
+func (e unreadableConfigError) Unwrap() error { return e.err }
+
+// readSettings returns the file as a map, with its bytes as they are on disk:
+// nil bytes for a file that doesn't exist. One that can't be read, or that
+// holds anything but a JSON object, is an error.
 func readSettings(path string) (settings map[string]interface{}, onDisk []byte, err error) {
-	settings = map[string]interface{}{}
-	raw, readErr := os.ReadFile(path)
-	if readErr != nil {
-		return settings, nil, nil
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]interface{}{}, nil, nil
+	}
+	if err != nil {
+		return nil, nil, unreadableConfigError{err}
 	}
 	if err := json.Unmarshal(raw, &settings); err != nil {
 		return nil, nil, fmt.Errorf("invalid config: %w", err)
+	}
+	if settings == nil {
+		return nil, nil, errors.New("invalid config: the file holds null instead of settings")
 	}
 	return settings, raw, nil
 }

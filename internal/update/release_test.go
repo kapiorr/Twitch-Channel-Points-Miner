@@ -21,6 +21,7 @@ func TestFetchLatestRelease(t *testing.T) {
 		want := githubRelease{TagName: "v1.7.0", Assets: []releaseAsset{
 			{Name: "miner-linux", BrowserDownloadURL: github.URL + "/assets/miner-linux"},
 			{Name: "miner-windows.exe", BrowserDownloadURL: github.URL + "/assets/miner-windows.exe"},
+			{Name: "checksums.txt", BrowserDownloadURL: github.URL + "/assets/checksums.txt"},
 		}}
 		if !reflect.DeepEqual(release, want) {
 			t.Errorf("release = %+v, want %+v", release, want)
@@ -37,7 +38,8 @@ func TestFetchLatestRelease(t *testing.T) {
 
 	t.Run("a release with no assets", func(t *testing.T) {
 		github := startFakeGitHub(t)
-		github.Publish("v1.7.0")
+		github.ReleaseStatus = http.StatusOK
+		github.ReleaseBody = `{"tag_name": "v1.7.0", "assets": []}`
 
 		release, err := fetchLatestRelease(github.ReleasesURL())
 

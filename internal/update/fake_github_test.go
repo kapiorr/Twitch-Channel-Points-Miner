@@ -1,6 +1,7 @@
 package update
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -51,10 +52,14 @@ type fakeAsset struct {
 	Content string
 }
 
-// Publish makes tag the latest release, with the given assets.
+// Publish makes tag the latest release, with the given assets and their checksums.
 func (g *fakeGitHub) Publish(tag string, assets ...fakeAsset) {
-	entries := make([]string, 0, len(assets))
+	entries := make([]string, 0, len(assets)+1)
+	var checksums strings.Builder
 	for _, asset := range assets {
+		fmt.Fprintf(&checksums, "%x  %s\n", sha256.Sum256([]byte(asset.Content)), asset.Name)
+	}
+	for _, asset := range append(assets, fakeAsset{Name: checksumsAsset, Content: checksums.String()}) {
 		g.Assets[asset.Name] = asset.Content
 		entries = append(entries, fmt.Sprintf(`{"name": %q, "browser_download_url": %q}`, asset.Name, g.AssetURL(asset.Name)))
 	}

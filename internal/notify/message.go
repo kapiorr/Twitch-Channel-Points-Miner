@@ -70,6 +70,9 @@ func Describe(line string) Message {
 	head, game, streak, other := splitNotifyPipes(s)
 
 	describers := []func() (Message, bool){
+		// First, and with the whole line: what a chatter wrote can read like
+		// any other event.
+		func() (Message, bool) { return describeMention(s) },
 		func() (Message, bool) { return describeSession(head) },
 		func() (Message, bool) { return describePresence(head, game, streak, "online") },
 		func() (Message, bool) { return describePresence(head, game, streak, "offline") },
@@ -82,7 +85,6 @@ func Describe(line string) Message {
 		func() (Message, bool) { return describeDropClaim(head) },
 		func() (Message, bool) { return describeDropNotConnected(head) },
 		func() (Message, bool) { return describeDropProgress(head, other) },
-		func() (Message, bool) { return describeMention(head) },
 	}
 	for _, describe := range describers {
 		if m, ok := describe(); ok {

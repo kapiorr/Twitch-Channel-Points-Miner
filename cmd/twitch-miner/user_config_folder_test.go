@@ -23,6 +23,7 @@ func TestShouldFallbackToUserConfig(t *testing.T) {
 		{name: "a read-only file system", err: syscall.EROFS, want: true},
 		{name: "a read-only file system opening a file", err: &fs.PathError{Op: "open", Path: "config.json", Err: syscall.EROFS}, want: true},
 		{name: "a read-only file system, wrapped", err: fmt.Errorf("write config: %w", syscall.EROFS), want: true},
+		{name: "a config that is there but can't be read", err: unreadableConfigError{fs.ErrPermission}, want: false},
 		{name: "a missing file", err: fs.ErrNotExist, want: false},
 		{name: "another error", err: errors.New("disk full"), want: false},
 	}

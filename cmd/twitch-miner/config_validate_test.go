@@ -17,6 +17,11 @@ func TestValidateConfig(t *testing.T) {
 		want string
 	}{
 		{"nothing set", config{}, ""},
+		{"a username", config{Username: "Some_User1"}, ""},
+		{"a username that leads to another folder", config{Username: "../other"}, `invalid config: username "../other" is not a Twitch login name`},
+		{"a username with a backslash", config{Username: `a\b`}, `invalid config: username "a\\b" is not a Twitch login name`},
+		{"a username with a drive", config{Username: "c:x"}, `invalid config: username "c:x" is not a Twitch login name`},
+		{"a username of dots", config{Username: ".."}, `invalid config: username ".." is not a Twitch login name`},
 		{"every checked setting valid", config{
 			IRCMode:       "ALWAYS",
 			WatchPriority: []string{"STREAK", "DROPS", "ORDER", "SUBSCRIBED", "POINTS_ASCENDING", "POINTS_DESCENDING"},
@@ -29,6 +34,30 @@ func TestValidateConfig(t *testing.T) {
 		{"a strategy in lower case with spaces around it", config{Bet: betConfig{Strategy: " kelly "}}, ""},
 		{"the short names of the watch priorities", config{WatchPriority: []string{"subs", "MULTIPLIER", "POINTS_ASC", "POINTS_DESC"}}, ""},
 		{"a filter with nothing in it", config{Bet: betConfig{FilterCondition: &filterConditionConfig{}}}, ""},
+
+		{"numbers at their limits", config{Bet: betConfig{Percentage: ptr(100), MaxPoints: ptr(0), Delay: ptr(1.0)}}, ""},
+		{"no stake at all", config{Bet: betConfig{Percentage: ptr(0), Delay: ptr(0.0)}}, ""},
+		{"seconds before the end", config{Bet: betConfig{DelayMode: "FROM_END", Delay: ptr(6.0)}}, ""},
+		{"a streamer's delay in the seconds bet asks for", config{
+			Bet:               betConfig{DelayMode: "from_end", Delay: ptr(6.0)},
+			StreamerOverrides: map[string]streamerSettingsConfig{"alice": {Bet: betConfig{Delay: ptr(10.0)}}},
+		}, ""},
+		{"a percentage over 100", config{Bet: betConfig{Percentage: ptr(500)}},
+			"invalid config: bet.percentage 500 is not between 0 and 100"},
+		{"a percentage below 0", config{Bet: betConfig{Percentage: ptr(-5)}},
+			"invalid config: bet.percentage -5 is not between 0 and 100"},
+		{"max_points below 0", config{Bet: betConfig{MaxPoints: ptr(-1)}},
+			"invalid config: bet.max_points -1 is below 0"},
+		{"a delay below 0", config{Bet: betConfig{DelayMode: "FROM_START", Delay: ptr(-1.0)}},
+			"invalid config: bet.delay -1 is below 0"},
+		{"seconds as a fraction of the window", config{Bet: betConfig{Delay: ptr(6.0)}},
+			"invalid config: bet.delay 6 is not between 0 and 1, which delay_mode PERCENTAGE needs"},
+		{"a streamer's percentage over 100", config{StreamerOverrides: map[string]streamerSettingsConfig{"alice": {Bet: betConfig{Percentage: ptr(101)}}}},
+			"invalid config: streamer_overrides.alice.bet.percentage 101 is not between 0 and 100"},
+		{"a streamer's mode that doesn't fit the delay of bet", config{
+			Bet:               betConfig{DelayMode: "FROM_END", Delay: ptr(6.0)},
+			StreamerOverrides: map[string]streamerSettingsConfig{"alice": {Bet: betConfig{DelayMode: "PERCENTAGE"}}},
+		}, "invalid config: streamer_overrides.alice.bet.delay 6 is not between 0 and 1, which delay_mode PERCENTAGE needs"},
 
 		{"a mistyped strategy", config{Bet: betConfig{Strategy: "KELY"}},
 			`invalid config: bet.strategy "KELY" is not one of ` + strategies},

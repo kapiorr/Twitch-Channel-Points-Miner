@@ -14,6 +14,11 @@ type CommunityGoal struct {
 	Status                           string
 }
 
+// Open reports whether the goal takes contributions.
+func (c *CommunityGoal) Open() bool {
+	return c != nil && c.Status == "STARTED" && c.IsInStock
+}
+
 func (c *CommunityGoal) AmountLeft() int {
 	return c.AmountNeeded - c.PointsContributed
 }

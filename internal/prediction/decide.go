@@ -1,7 +1,6 @@
 package prediction
 
 import (
-	"math"
 	"sort"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
@@ -138,13 +137,21 @@ func selectOutcome(outcomes []Outcome, settings domain.BetSettings) int {
 		if settings.PercentageGap != nil {
 			gap = *settings.PercentageGap
 		}
-		percents := append([]Outcome(nil), outcomes...)
-		sort.SliceStable(percents, func(i, j int) bool {
-			return percents[i].PercentageUsers > percents[j].PercentageUsers
+		byVotes := make([]int, len(outcomes))
+		for i := range byVotes {
+			byVotes[i] = i
+		}
+		sort.SliceStable(byVotes, func(i, j int) bool {
+			return outcomes[byVotes[i]].PercentageUsers > outcomes[byVotes[j]].PercentageUsers
 		})
-		if len(percents) >= 2 {
-			if math.Abs(percents[0].PercentageUsers-percents[1].PercentageUsers) < float64(gap) {
-				return maxIndex(outcomes, func(o Outcome) float64 { return o.Odds })
+		if len(byVotes) >= 2 {
+			first, second := outcomes[byVotes[0]], outcomes[byVotes[1]]
+			if first.PercentageUsers-second.PercentageUsers < float64(gap) {
+				// Only between these two: the highest odds of all are the least likely outcome's.
+				if second.Odds > first.Odds {
+					return byVotes[1]
+				}
+				return byVotes[0]
 			}
 		}
 		return maxIndex(outcomes, func(o Outcome) float64 { return float64(o.TotalUsers) })

@@ -3,12 +3,10 @@ package notify
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/events"
 	"github.com/kWAYTV/twitch-points-miner/internal/random"
@@ -40,8 +38,7 @@ type MatrixNotifier struct {
 	// newTxnID names one message. The homeserver takes two messages of the same
 	// name for one, so every call has to give another.
 	newTxnID func() string
-	client   *http.Client
-	delivery deliveryWarning
+	delivery *delivery
 }
 
 // NewMatrixNotifier returns nil unless homeserver, access_token and room_id are
@@ -67,8 +64,7 @@ func newMatrixNotifier(settings MatrixSettings, newTxnID func() string, logf fun
 		accessToken: accessToken,
 		events:      selectedEvents(settings.Events),
 		newTxnID:    newTxnID,
-		client:      &http.Client{Timeout: 5 * time.Second},
-		delivery:    deliveryWarning{service: "matrix", logf: logf},
+		delivery:    newDelivery("matrix", matrixFailure, logf),
 	}
 }
 
@@ -84,30 +80,36 @@ func matrixSendURL(homeserver, roomID string) (string, bool) {
 	return base + "/_matrix/client/v3/rooms/" + url.PathEscape(roomID) + "/send/m.room.message/", true
 }
 
-// Send puts the message in the room if the event is selected. An empty events
-// list sends every event except the noisy ones, matching Telegram. Failures
-// never interrupt the miner; the access token is never logged.
+// Wants reports whether the event is one to send. An empty events list wants
+// every event except the noisy ones (watch ticks, drop progress, bet-filter
+// skips); "*" or "ALL" wants those too.
+func (m *MatrixNotifier) Wants(event events.Event) bool {
+	return m != nil && wantsEvent(m.events, event)
+}
+
+// Send puts the message in the room if the event is wanted. Failures never
+// interrupt the miner; the access token is never logged.
 func (m *MatrixNotifier) Send(message Message, event events.Event) {
-	if m == nil || !wantsEvent(m.events, event) {
+	if !m.Wants(event) {
 		return
 	}
-	req, err := http.NewRequest(http.MethodPut, m.sendURL+url.PathEscape(m.newTxnID()), bytes.NewReader(matrixBody(event, message)))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Authorization", "Bearer "+m.accessToken)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := m.client.Do(req)
-	if err != nil {
-		m.delivery.warn(requestFailed)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusOK {
-		return
-	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-	m.delivery.warn(statedFailure(resp.Status, body, "error"))
+	// Every attempt has the same name, so a message that did arrive is not shown twice.
+	address := m.sendURL + url.PathEscape(m.newTxnID())
+	body := matrixBody(event, message)
+	m.delivery.deliver(func() (*http.Request, error) {
+		req, err := http.NewRequest(http.MethodPut, address, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+m.accessToken)
+		req.Header.Set("Content-Type", "application/json")
+		return req, nil
+	})
+}
+
+// matrixFailure words why a homeserver refused a message.
+func matrixFailure(status string, body []byte) string {
+	return statedFailure(status, body, "error")
 }
 
 // matrixContent is the content of an m.room.message event of type m.text.

@@ -13,7 +13,7 @@ function renderChannels() {
   text($('ch-n'), moved ? fmt(moved) + ' of ' + fmt(chans.length) + ' moved' : 'None moved ' + RANGE_LONG[d.range].replace('all time', 'yet'));
   const most = Math.max(1, ...chans.map(c => Math.abs(c.gain)));
   $('ch-rows').replaceChildren(...chans.map(c => {
-    const who = el('button', { type: 'button', className: 'who', title: c.online ? 'Online' : 'Offline' }, el('span', { className: 'dot' + (c.online ? ' on' : '') }), c.name);
+    const who = el('button', { type: 'button', className: 'who', title: presence(c) }, dotOf(c), c.name);
     who.onclick = () => select(c.name);
     const bar = el('i');
     bar.style.width = c.gain ? Math.max(1, Math.round(100 * Math.abs(c.gain) / most)) + '%' : '0';

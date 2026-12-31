@@ -20,6 +20,9 @@ type Presence struct {
 
 	mu      sync.Mutex
 	clients map[string]*Client
+	// closed is set once every chat was left: the session is over, and an
+	// online message that comes late joins nothing.
+	closed bool
 }
 
 // NewPresence returns a Presence for the account username. token supplies the
@@ -62,7 +65,7 @@ func (p *Presence) join(streamer *domain.Streamer) {
 	}
 	key := domain.LoginKey(streamer.Username)
 	p.mu.Lock()
-	if _, exists := p.clients[key]; exists {
+	if _, exists := p.clients[key]; exists || p.closed {
 		p.mu.Unlock()
 		return
 	}
@@ -95,12 +98,13 @@ func (p *Presence) Leave(streamer *domain.Streamer) {
 	}
 }
 
-// LeaveAll closes every open chat.
+// LeaveAll closes every open chat, for good.
 func (p *Presence) LeaveAll() {
 	if p == nil {
 		return
 	}
 	p.mu.Lock()
+	p.closed = true
 	clients := make([]*Client, 0, len(p.clients))
 	for key, client := range p.clients {
 		if client != nil {
@@ -109,6 +113,10 @@ func (p *Presence) LeaveAll() {
 		delete(p.clients, key)
 	}
 	p.mu.Unlock()
+	// All are told before any is waited for, so that they end side by side.
+	for _, client := range clients {
+		client.signalStop()
+	}
 	for _, client := range clients {
 		client.Stop()
 	}

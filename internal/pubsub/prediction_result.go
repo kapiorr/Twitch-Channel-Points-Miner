@@ -12,11 +12,7 @@ import (
 )
 
 func (p *Client) logPredictionResult(event *prediction.Event, result map[string]interface{}) {
-	if event == nil || result == nil {
-		return
-	}
 	gained, _, _, resultType, resultString := event.ParseResult(result)
-	event.BetConfirmed = true
 	if p.onBetSettled != nil {
 		p.onBetSettled(event.Settled(resultType, gained))
 	}
@@ -66,21 +62,20 @@ func resultColor(gained int) string {
 	return ansi.ColorGreen
 }
 
-func (p *Client) resolvePredictionFromChannel(event *prediction.Event, status string, eventMap map[string]interface{}) {
-	if event == nil || !event.BetPlaced || event.Decision.Amount == 0 || event.ResultType != "" {
+// resolvePredictionFromChannel records the result of a placed bet once its
+// channel gives the event a final status. event is a copy of the followed one.
+func (p *Client) resolvePredictionFromChannel(event prediction.Event, eventMap map[string]interface{}) {
+	if event.Bet != prediction.BetPlaced {
 		return
 	}
-	resultType, pointsWon, settled := settledResult(status, winningOutcomeID(eventMap), event.Decision, event.Outcomes)
+	resultType, pointsWon, settled := settledResult(event.Status, winningOutcomeID(eventMap), event.Decision, event.Outcomes)
 	if !settled {
 		return
 	}
-
-	p.logPredictionResult(event, map[string]interface{}{
+	p.settleBet(event.EventID, map[string]interface{}{
 		"type":       resultType,
 		"points_won": pointsWon,
 	})
-
-	p.forget(event.EventID)
 }
 
 // settledResult is how a bet came out once its event has a final status: a

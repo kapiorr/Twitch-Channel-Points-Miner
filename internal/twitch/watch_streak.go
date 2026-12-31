@@ -62,7 +62,7 @@ func (t *Client) rewardList(channelID string) (*gqlRewardListResponse, bool) {
 	op := twitchapi.GQLOperations.RewardList.With(map[string]interface{}{"channelID": channelID})
 	var resp gqlRewardListResponse
 	if err := t.PostGQLDecode(op, &resp); err != nil {
-		t.debugf("RewardList lookup failed for channel %s: %v", channelID, err)
+		t.debugf("RewardList lookup failed%s: %v", t.forChannel(channelID), err)
 		return nil, false
 	}
 	return &resp, true

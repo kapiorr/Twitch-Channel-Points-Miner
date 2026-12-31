@@ -3,18 +3,17 @@ package notify
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"log"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/events"
 	"github.com/kWAYTV/twitch-points-miner/internal/project"
 )
 
 // markdownEscaper neutralises Discord's formatting characters, so a streamer
-// called d0cc_tv or a chat message with asterisks is shown as written.
+// called d0cc_tv or a chat message with asterisks is shown as written, and
+// nobody in a chat can hide where a link goes.
 var markdownEscaper = strings.NewReplacer(
 	`\`, `\\`,
 	`*`, `\*`,
@@ -23,6 +22,8 @@ var markdownEscaper = strings.NewReplacer(
 	"`", "\\`",
 	`|`, `\|`,
 	`>`, `\>`,
+	`[`, `\[`,
+	`]`, `\]`,
 )
 
 type DiscordSettings struct {
@@ -33,8 +34,7 @@ type DiscordSettings struct {
 type DiscordWebhook struct {
 	webhookAPI string
 	events     map[events.Event]struct{}
-	client     *http.Client
-	delivery   deliveryWarning
+	delivery   *delivery
 }
 
 // NewDiscordWebhook returns nil unless the webhook URL is set.
@@ -50,8 +50,7 @@ func newDiscordWebhook(settings DiscordSettings, logf func(format string, args .
 	return &DiscordWebhook{
 		webhookAPI: webhookAPI,
 		events:     selectedEvents(settings.Events),
-		client:     &http.Client{Timeout: 5 * time.Second},
-		delivery:   deliveryWarning{service: "discord", logf: logf},
+		delivery:   newDelivery("discord", discordFailure, logf),
 	}
 }
 
@@ -67,39 +66,36 @@ type discordPayload struct {
 	Embeds    []discordEmbed `json:"embeds"`
 }
 
-// Send posts the message as an embed if the event is selected: the headline is
-// the title and the details are the description. An empty events list sends
-// every event except the noisy ones, matching Telegram. Failures never interrupt
-// the miner; the webhook URL (it contains a secret) is never logged.
+// Wants reports whether the event is one to send. An empty events list wants
+// every event except the noisy ones (watch ticks, drop progress, bet-filter
+// skips); "*" or "ALL" wants those too.
+func (d *DiscordWebhook) Wants(event events.Event) bool {
+	return d != nil && wantsEvent(d.events, event)
+}
+
+// Send posts the message as an embed if the event is wanted: the headline is
+// the title and the details are the description. Failures never interrupt the
+// miner; the webhook URL (it contains a secret) is never logged.
 func (d *DiscordWebhook) Send(message Message, event events.Event) {
-	if d == nil || !wantsEvent(d.events, event) {
+	if !d.Wants(event) {
 		return
 	}
-	payload := discordPayload{
+	raw, err := json.Marshal(discordPayload{
 		Username:  project.Name,
 		AvatarURL: project.AvatarURL,
 		Embeds:    []discordEmbed{discordEmbedFor(event, message)},
-	}
-	raw, err := json.Marshal(payload)
+	})
 	if err != nil {
 		return
 	}
-	req, err := http.NewRequest(http.MethodPost, d.webhookAPI, bytes.NewReader(raw))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := d.client.Do(req)
-	if err != nil {
-		d.delivery.warn(requestFailed)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		return
-	}
-	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 180))
-	d.delivery.warn(discordFailure(resp.Status, snippet))
+	d.delivery.deliver(func() (*http.Request, error) {
+		req, err := http.NewRequest(http.MethodPost, d.webhookAPI, bytes.NewReader(raw))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		return req, nil
+	})
 }
 
 // discordEmbedFor renders a message as an embed: the polarity glyph and the
@@ -114,8 +110,8 @@ func discordEmbedFor(event events.Event, message Message) discordEmbed {
 
 // discordFailure words why Discord refused a message: the start of its answer,
 // or the HTTP status when the answer is empty.
-func discordFailure(status string, snippet []byte) string {
-	if reason := strings.TrimSpace(string(snippet)); reason != "" {
+func discordFailure(status string, answer []byte) string {
+	if reason := strings.TrimSpace(string(answer[:min(len(answer), 180)])); reason != "" {
 		return reason
 	}
 	return status

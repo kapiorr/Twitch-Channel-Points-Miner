@@ -8,10 +8,15 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/twitchapi"
 )
+
+// defaultPollInterval is how often Twitch is asked for the token when it did
+// not say how often that may be.
+const defaultPollInterval = 5 * time.Second
 
 // runDeviceFlow shows an activation code, then asks Twitch for a token until
 // the code is used or expires.
@@ -65,15 +70,22 @@ func (t *Login) runDeviceFlow() error {
 		"grant_type":  {"urn:ietf:params:oauth:grant-type:device_code"},
 	}
 
+	interval := time.Duration(payload.Interval) * time.Second
+	if interval <= 0 {
+		interval = defaultPollInterval
+	}
 	deadline := t.twitch.now().Add(time.Duration(payload.ExpiresIn) * time.Second)
 	for t.twitch.now().Before(deadline) {
-		t.twitch.sleep(time.Duration(payload.Interval) * time.Second)
+		if t.twitch.wait(interval) {
+			return errors.New("stopped while waiting for the login")
+		}
 		req, _ := http.NewRequest(http.MethodPost, t.twitch.tokenURL, bytes.NewBufferString(tokenData.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		addDeviceHeaders(req)
 		resp, err := t.client.Do(req)
 		if err != nil {
-			return err
+			// The code stays valid through an outage.
+			continue
 		}
 		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
@@ -90,6 +102,29 @@ func (t *Login) runDeviceFlow() error {
 			t.setToken(tok.AccessToken)
 			return nil
 		}
+		if reason := loginRefusal(resp.StatusCode, body); reason != "" {
+			return fmt.Errorf("Twitch refused the login: %s", reason)
+		}
 	}
 	return errors.New("device code expired before authorization")
+}
+
+// loginRefusal is why an answer means that the code will never be accepted,
+// or "" when it is worth asking again: nobody entered the code yet, or Twitch
+// is having trouble.
+func loginRefusal(status int, body []byte) string {
+	if status < 400 || status > 499 {
+		return ""
+	}
+	var answer struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(body, &answer)
+	reason := strings.ToLower(answer.Message)
+	for _, final := range []string{"denied", "invalid device code", "expired"} {
+		if strings.Contains(reason, final) {
+			return answer.Message
+		}
+	}
+	return ""
 }

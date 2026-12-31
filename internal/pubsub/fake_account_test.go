@@ -42,6 +42,8 @@ type fakeAccount struct {
 	Bets              []bet
 	GoalContributions []string
 
+	// OnBet, when set, runs while a bet is being sent.
+	OnBet func()
 	// ContextLoaded, when set, receives the streamer of each context load.
 	ContextLoaded chan string
 }
@@ -86,6 +88,9 @@ func (a *fakeAccount) JoinRaid(streamer *domain.Streamer, raidID string) error {
 }
 
 func (a *fakeAccount) MakePrediction(event *prediction.Event) error {
+	if a.OnBet != nil {
+		a.OnBet()
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.Bets = append(a.Bets, bet{event.EventID, event.Decision.OutcomeID, event.Decision.Amount})

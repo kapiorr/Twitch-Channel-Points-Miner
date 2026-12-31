@@ -1,57 +1,109 @@
 package pubsub
 
 import (
+	"errors"
+
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
 	"github.com/kWAYTV/twitch-points-miner/internal/events"
 	"github.com/kWAYTV/twitch-points-miner/internal/points"
 	"github.com/kWAYTV/twitch-points-miner/internal/prediction"
 )
 
-// placePrediction bets on a tracked prediction, or stops tracking it when the
-// bet is skipped or fails.
+// placePrediction bets on a followed prediction, or stops following it when
+// the bet is skipped or refused.
 func (p *Client) placePrediction(eventID string) {
-	event := p.trackedPrediction(eventID)
-	if event == nil {
+	event, skipped, due := p.takeDueBet(eventID)
+	if !due {
 		return
+	}
+	if skipped != nil {
+		p.logSkippedBet(event.Streamer, *skipped)
+		return
+	}
+	// The bet is noted before it is sent: a session or a program that starts
+	// while the answer is under way must not send it again.
+	if err := p.bets.Send(event.Sent(p.env.now())); err != nil {
+		p.logger.Errorf("could not save the bet for %s, so a restart may repeat it: %v", p.anonymizer.Shown(event.Streamer), p.anonymizer.WithoutPaths(err))
+	}
+	if p.stopped() {
+		p.bets.Withdraw(eventID)
+		return
+	}
+	err := p.account.MakePrediction(event)
+	refused := errors.As(err, new(prediction.RefusedError))
+	switch {
+	case err == nil || (!refused && p.confirmedMeanwhile(eventID)):
+		p.betPlaced(event)
+	case refused:
+		p.betFailed(event, err)
+		p.forget(eventID)
+		p.bets.Close(eventID, p.env.now())
+	default:
+		// Twitch may have taken the bet although its answer never came. The
+		// event stays followed, so that a result still counts.
+		p.betFailed(event, err)
+	}
+}
+
+// takeDueBet decides the bet of an event whose time has come and marks it as
+// being sent. It returns a copy of the event, which messages arriving from now
+// on don't change. due is false when there is no bet to make any more.
+func (p *Client) takeDueBet(eventID string) (due *prediction.Event, skipped *skippedBet, ok bool) {
+	p.predMu.Lock()
+	defer p.predMu.Unlock()
+	event := p.predictions[eventID]
+	if event == nil || event.Streamer == nil || event.Bet != prediction.BetWaiting || p.stopped() {
+		return nil, nil, false
 	}
 	decision, skipped := decideBet(event)
 	if skipped != nil {
-		p.logSkippedBet(event.Streamer, *skipped)
-		p.stopTracking(event, "SKIPPED")
-		return
+		delete(p.predictions, eventID)
+		return event, skipped, true
 	}
 	// A viewer types a round number. Rounded down, the stake stays within
 	// every limit it passed.
-	decision.Amount = p.env.human.Stake(decision.Amount)
-	event.Decision.Amount = decision.Amount
-	if err := p.account.MakePrediction(event); err != nil {
-		p.logger.ErrorEventf(events.EventBetFailed, "prediction %s: %v", p.anonymizer.Shown(event.Streamer), err)
-		p.stopTracking(event, "ERROR")
-		return
-	}
-	p.deductStake(event.Streamer, decision.Amount)
-	event.BetPlaced = true
-	// Twitch does not always confirm a bet, and the result must be logged either way.
-	event.BetConfirmed = true
-	p.logPlacedBet(event, decision)
+	event.Decision.Amount = p.env.human.Stake(decision.Amount)
+	event.Bet = prediction.BetSending
+	taken := *event
+	return &taken, nil, true
 }
 
-func (p *Client) trackedPrediction(eventID string) *prediction.Event {
+// confirmedMeanwhile reports whether Twitch announced a bet whose own answer
+// got lost. Until it does, the bet counts as unanswered.
+func (p *Client) confirmedMeanwhile(eventID string) bool {
 	p.predMu.Lock()
 	defer p.predMu.Unlock()
-	event, ok := p.predictions[eventID]
-	if !ok || event == nil || event.Streamer == nil {
-		return nil
+	event := p.predictions[eventID]
+	if event == nil {
+		return false
 	}
-	return event
+	if event.Bet == prediction.BetPlaced {
+		return true
+	}
+	event.Bet = prediction.BetUnanswered
+	return false
 }
 
-func (p *Client) stopTracking(event *prediction.Event, result string) {
-	event.ResultType = result
-	p.forget(event.EventID)
+// betPlaced records that Twitch took a bet. After a reload both the session that
+// sent it and the next one can hear so; the first to hear records it.
+func (p *Client) betPlaced(event *prediction.Event) {
+	p.predMu.Lock()
+	if followed := p.predictions[event.EventID]; followed != nil {
+		followed.Bet = prediction.BetPlaced
+	}
+	p.predMu.Unlock()
+	if !p.bets.Placed(event.EventID) {
+		return
+	}
+	p.deductStake(event.Streamer, event.Decision.Amount)
+	p.logPlacedBet(event)
 }
 
-// forget stops tracking a prediction.
+func (p *Client) betFailed(event *prediction.Event, err error) {
+	p.logger.ErrorEventf(events.EventBetFailed, "prediction %s: %v", p.anonymizer.Shown(event.Streamer), err)
+}
+
+// forget stops following a prediction.
 func (p *Client) forget(eventID string) {
 	p.predMu.Lock()
 	delete(p.predictions, eventID)
@@ -71,7 +123,7 @@ func (p *Client) logSkippedBet(streamer *domain.Streamer, skipped skippedBet) {
 // deductStake takes the stake off the balance right away. The payout or refund
 // arrives later as a points event.
 func (p *Client) deductStake(streamer *domain.Streamer, stake int) {
-	if stake <= 0 {
+	if stake <= 0 || p.streamer(streamer.ChannelID) != streamer {
 		return
 	}
 	if p.onGain != nil {
@@ -81,15 +133,11 @@ func (p *Client) deductStake(streamer *domain.Streamer, stake int) {
 	streamer.Spend(stake)
 }
 
-func (p *Client) logPlacedBet(event *prediction.Event, decision prediction.Decision) {
-	outcome := event.DecisionOutcomeString()
-	if outcome == "" {
-		outcome = decision.OutcomeID
-	}
-	outcome += chanceNote(event.Basis)
+func (p *Client) logPlacedBet(event *prediction.Event) {
+	outcome := event.DecisionOutcomeString() + chanceNote(event.Basis)
 	if p.anonymizer.Enabled() {
 		p.logger.EmojiEventf(":four_leaf_clover:", events.EventBetGeneral, "Place bet on: %s for %s", outcome, p.anonymizer.Shown(event.Streamer))
 		return
 	}
-	p.logger.EmojiEventf(":four_leaf_clover:", events.EventBetGeneral, "Place %s points on: %s for %s", points.Format(decision.Amount), outcome, p.anonymizer.Shown(event.Streamer))
+	p.logger.EmojiEventf(":four_leaf_clover:", events.EventBetGeneral, "Place %s points on: %s for %s", points.Format(event.Decision.Amount), outcome, p.anonymizer.Shown(event.Streamer))
 }

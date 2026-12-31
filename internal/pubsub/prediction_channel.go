@@ -12,7 +12,7 @@ import (
 
 func (p *Client) processPredictionChannel(topic string, payload map[string]interface{}) error {
 	channelID := topicChannelID(topic, predictionsChannelTopic)
-	streamer := p.streamerMap[channelID]
+	streamer := p.streamer(channelID)
 	if streamer == nil || !streamer.Settings.MakePredictions {
 		return nil
 	}
@@ -30,18 +30,8 @@ func (p *Client) processPredictionChannel(topic string, payload map[string]inter
 	case "event-created":
 		p.scheduleBet(streamer, eventID, status, eventMap)
 	case "event-updated":
-		var existing *prediction.Event
-		p.predMu.Lock()
-		if ev, ok := p.predictions[eventID]; ok {
-			existing = ev
-			existing.Status = status
-			if outcomes, ok := eventMap["outcomes"].([]interface{}); ok {
-				existing.UpdateOutcomes(outcomes)
-			}
-		}
-		p.predMu.Unlock()
-		if existing != nil {
-			p.resolvePredictionFromChannel(existing, status, eventMap)
+		if event, followed := p.updatePrediction(eventID, status, eventMap); followed {
+			p.resolvePredictionFromChannel(event, eventMap)
 			return nil
 		}
 		// An event that was already open when the miner started, or whose
@@ -54,6 +44,21 @@ func (p *Client) processPredictionChannel(topic string, payload map[string]inter
 	return nil
 }
 
+// updatePrediction brings a followed event up to date and returns a copy of it.
+func (p *Client) updatePrediction(eventID, status string, eventMap map[string]interface{}) (event prediction.Event, followed bool) {
+	p.predMu.Lock()
+	defer p.predMu.Unlock()
+	existing := p.predictions[eventID]
+	if existing == nil {
+		return event, false
+	}
+	existing.Status = status
+	if outcomes, ok := eventMap["outcomes"].([]interface{}); ok {
+		existing.UpdateOutcomes(outcomes)
+	}
+	return *existing, true
+}
+
 // describesWholeEvent reports whether a message says when the event opened
 // and for how long, which is what scheduling a bet needs.
 func describesWholeEvent(event map[string]interface{}) bool {
@@ -63,7 +68,7 @@ func describesWholeEvent(event map[string]interface{}) bool {
 // scheduleBet starts following an open event and sets the bet for the end of
 // its window. An event is scheduled once: Twitch can announce one more than
 // once, and updates keep arriving after a bet was placed, skipped or made
-// from another session of the account.
+// from another session of the account, or before a restart.
 func (p *Client) scheduleBet(streamer *domain.Streamer, eventID, status string, eventMap map[string]interface{}) {
 	if status != "ACTIVE" || eventID == "" {
 		return
@@ -71,7 +76,7 @@ func (p *Client) scheduleBet(streamer *domain.Streamer, eventID, status string, 
 	p.predMu.Lock()
 	_, seen := p.seenPredictions[eventID]
 	p.predMu.Unlock()
-	if seen {
+	if seen || p.bets.Knows(eventID) {
 		return
 	}
 	window := jsonvalue.Float(eventMap["prediction_window_seconds"])
@@ -94,7 +99,7 @@ func (p *Client) scheduleBet(streamer *domain.Streamer, eventID, status string, 
 	if seen {
 		return
 	}
-	p.env.after(wait, func() {
+	p.later(wait, func() {
 		p.placePrediction(event.EventID)
 	})
 	p.logger.EmojiEventf(":alarm_clock:", events.EventBetStart, "Place bet after %s for %s", wait.Truncate(time.Second), p.anonymizer.Shown(streamer))

@@ -269,7 +269,7 @@ func TestMiner_repairStreamerIdentity(t *testing.T) {
 	})
 
 	t.Run("before login", func(t *testing.T) {
-		m := New(Options{})
+		m := New(Options{}, nil)
 		streamer := onlineStreamer("oldlogin", "123", "Poker")
 
 		got := m.repairStreamerIdentity(streamer, notFound)

@@ -10,8 +10,8 @@ type gqlChannelPointsContextResponse struct {
 	Data struct {
 		Community struct {
 			Channel *struct {
-				Self struct {
-					CommunityPoints struct {
+				Self *struct {
+					CommunityPoints *struct {
 						Balance           int                       `json:"balance"`
 						ActiveMultipliers []domain.ActiveMultiplier `json:"activeMultipliers"`
 						AvailableClaim    *struct {
@@ -26,6 +26,7 @@ type gqlChannelPointsContextResponse struct {
 			} `json:"channel"`
 		} `json:"community"`
 	} `json:"data"`
+	Errors interface{} `json:"errors"`
 }
 
 type TwitchUserIdentity struct {

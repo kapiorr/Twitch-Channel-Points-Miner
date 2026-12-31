@@ -53,12 +53,13 @@ func setup(t *testing.T) *fixture {
 		cookiesPath: filepath.Join(t.TempDir(), "cookies", "miner.json"),
 	}
 	f.login = newLogin("client-1", "device-1", "miner", "TestAgent/1.0", twitchSide{
-		gqlURL:    f.twitch.URL + "/gql",
-		deviceURL: f.twitch.URL + "/oauth2/device",
-		tokenURL:  f.twitch.URL + "/oauth2/token",
-		now:       f.clock.Now,
-		sleep:     f.clock.Sleep,
-		prompt:    f.prompt,
+		gqlURL:      f.twitch.URL + "/gql",
+		deviceURL:   f.twitch.URL + "/oauth2/device",
+		tokenURL:    f.twitch.URL + "/oauth2/token",
+		validateURL: f.twitch.URL + "/oauth2/validate",
+		now:         f.clock.Now,
+		wait:        f.clock.Wait,
+		prompt:      f.prompt,
 	})
 	return f
 }
@@ -230,11 +231,10 @@ func TestLogin_Login(t *testing.T) {
 		f.checkCookieFile(t, newToken)
 	})
 
-	t.Run("a saved token, GQL answering 503", func(t *testing.T) {
+	t.Run("a saved token Twitch answers 401 for", func(t *testing.T) {
 		f := setup(t)
 		f.saveCookieFile(t, savedToken)
-		f.twitch.Users["saved-token"] = "42"
-		f.twitch.GQL = &answer{Status: http.StatusServiceUnavailable, Body: "unavailable"}
+		f.twitch.GQL = &answer{Status: http.StatusUnauthorized, Body: `{"error":"Unauthorized"}`}
 		f.twitch.Grant("new-token")
 
 		err := f.login.Login(f.cookiesPath)
@@ -246,21 +246,66 @@ func TestLogin_Login(t *testing.T) {
 		f.checkDeviceFlow(t, 1, 1)
 	})
 
-	t.Run("a saved token, GQL dropping the connection", func(t *testing.T) {
+	for _, outage := range []struct {
+		name   string
+		answer answer
+		want   string
+	}{
+		{"answering 503", answer{http.StatusServiceUnavailable, "unavailable"}, "could not check the saved login: Twitch answered with status 503"},
+		{"answering 429", answer{http.StatusTooManyRequests, ""}, "could not check the saved login: Twitch answered with status 429"},
+		{"answering with an error", answer{http.StatusOK, `{"errors":[{"message":"service timeout"}],"data":{"user":null}}`}, "could not check the saved login: service timeout"},
+		{"answering with a page", answer{http.StatusOK, "<html>"}, "could not check the saved login: invalid character '<' looking for beginning of value"},
+	} {
+		t.Run("a saved token, GQL "+outage.name, func(t *testing.T) {
+			f := setup(t)
+			f.saveCookieFile(t, savedToken)
+			f.twitch.GQL = &outage.answer
+
+			err := f.login.Login(f.cookiesPath)
+
+			checkError(t, err, outage.want)
+			f.checkDeviceFlow(t, 0, 0)
+			f.checkCookieFile(t, savedToken)
+		})
+	}
+
+	t.Run("a saved token, GQL dropping the connection, then answering", func(t *testing.T) {
 		f := setup(t)
 		f.saveCookieFile(t, savedToken)
 		f.twitch.Users["saved-token"] = "42"
-		f.twitch.Dropped["/gql"] = true
-		f.twitch.Grant("new-token")
+		f.twitch.Drop("/gql")
 
-		err := f.login.Login(f.cookiesPath)
+		first := f.login.Login(f.cookiesPath)
+		f.twitch.Restore("/gql")
+		second := f.login.Login(f.cookiesPath)
 
-		if err != nil {
-			t.Fatalf("Login: %v", err)
+		if first == nil || second != nil {
+			t.Errorf("Login = %v, then %v, want an error, then none", first, second)
 		}
-		f.checkToken(t, "new-token")
-		f.checkDeviceFlow(t, 1, 1)
+		f.checkToken(t, "saved-token")
+		f.checkDeviceFlow(t, 0, 0)
 	})
+
+	const otherAccount = "Warning: this login belongs to another Twitch account than the username in config.json. To log in again, delete the miner's file in the cookies folder and restart.\n"
+	for _, tc := range []struct{ name, owner, want string }{
+		{"another account", "someone", otherAccount},
+		{"the account in capitals", "MINER", ""},
+	} {
+		t.Run("a saved token of "+tc.name, func(t *testing.T) {
+			f := setup(t)
+			f.saveCookieFile(t, savedToken)
+			f.twitch.Users["saved-token"] = "42"
+			f.twitch.Owners["saved-token"] = tc.owner
+
+			if err := f.login.Login(f.cookiesPath); err != nil {
+				t.Fatalf("Login: %v", err)
+			}
+
+			if got := f.prompt.String(); got != tc.want {
+				t.Errorf("printed %q, want %q", got, tc.want)
+			}
+		})
+	}
 
 	t.Run("the device flow refused", func(t *testing.T) {
 		f := setup(t)
@@ -336,10 +381,9 @@ func TestLogin_UserID(t *testing.T) {
 	t.Run("a saved user ID, with Twitch unreachable", func(t *testing.T) {
 		f := setup(t)
 		f.saveCookieFile(t, `{"auth-token": {"value": "saved-token"}, "persistent": {"value": "42"}}`)
-		f.twitch.Dropped["/gql"] = true
-		f.twitch.Grant("new-token")
-		if err := f.login.Login(f.cookiesPath); err != nil {
-			t.Fatalf("Login: %v", err)
+		f.twitch.Drop("/gql")
+		if err := f.login.Login(f.cookiesPath); err == nil {
+			t.Fatal("Login = nil error, want one")
 		}
 
 		if got := f.login.UserID(); got != "42" {
@@ -366,4 +410,23 @@ func TestLogin_UserID(t *testing.T) {
 			t.Errorf("UserID() = %q, want %q", got, "")
 		}
 	})
+}
+
+// The program can be stopped while it asks who the new login belongs to.
+func TestLogin_Login_savedFirst(t *testing.T) {
+	f := setup(t)
+	f.twitch.Grant("new-token")
+	saved := false
+	f.twitch.OnValidate = func() {
+		_, err := os.Stat(f.cookiesPath)
+		saved = err == nil
+	}
+
+	if err := f.login.Login(f.cookiesPath); err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+
+	if !saved {
+		t.Error("the new login was not saved before the next request")
+	}
 }

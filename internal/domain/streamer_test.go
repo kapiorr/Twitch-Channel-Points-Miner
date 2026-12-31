@@ -58,6 +58,7 @@ func TestStreamer_PredictionWindowSeconds(t *testing.T) {
 
 		{"a share of the window", DelayModePercentage, floatPtr(0.5), 10, 5},
 		{"a share of the window, no delay", DelayModePercentage, nil, 10, 7.5},
+		{"a share over the whole window", DelayModePercentage, floatPtr(6), 120, 120},
 
 		{"no mode", "", floatPtr(2), 5, 5},
 		{"an unknown mode", "SOMETIME", floatPtr(2), 5, 5},

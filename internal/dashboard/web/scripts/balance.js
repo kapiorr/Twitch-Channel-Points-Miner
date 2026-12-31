@@ -7,7 +7,7 @@ function renderHead() {
   const name = $('d-name'), title = all ? 'All channels' : state.sel;
   text(name, title);
   if (s) name.href = 'https://www.twitch.tv/' + encodeURIComponent(s.name); else name.removeAttribute('href');
-  $('d-state').replaceChildren(...(s ? [el('span', { className: 'dot' + (s.online ? ' on' : '') }), s.online ? 'Online' : 'Offline']
+  $('d-state').replaceChildren(...(s ? [dotOf(s), presence(s)]
     : all && t ? [fmt(t.online) + ' of ' + fmt(t.count) + ' online'] : []));
   $('d-json').href = apiURL(state.sel, state.range);
   text($('d-label'), all ? 'Total balance' : 'Balance');

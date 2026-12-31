@@ -116,7 +116,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 	t.Run("a blank name", func(t *testing.T) {
 		h := setup(t, options)
 
-		if got := h.miner.loadStreamer(""); got != nil {
+		if got, _ := h.miner.loadStreamer(""); got != nil {
 			t.Errorf("loadStreamer() = %+v, want nil", got)
 		}
 	})
@@ -125,7 +125,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h := setup(t, options)
 		h.twitch.Channels["alice"] = &fakeChannel{ID: "1", Points: 250, Online: true, BroadcastID: "alice-broadcast", Game: "Poker", CreatedAt: startedAt}
 
-		got := h.miner.loadStreamer("alice")
+		got, _ := h.miner.loadStreamer("alice")
 
 		if got == nil {
 			t.Fatalf("loadStreamer() = nil, want a streamer")
@@ -151,7 +151,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h := setup(t, options)
 		h.twitch.Channels["alice"] = &fakeChannel{ID: "1", Points: 250}
 
-		got := h.miner.loadStreamer("alice")
+		got, _ := h.miner.loadStreamer("alice")
 
 		if got == nil {
 			t.Fatalf("loadStreamer() = nil, want a streamer")
@@ -171,7 +171,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h := setup(t, own)
 		h.twitch.Channels["ALICE"] = &fakeChannel{ID: "1"}
 
-		got := h.miner.loadStreamer("ALICE")
+		got, _ := h.miner.loadStreamer("ALICE")
 
 		if got == nil {
 			t.Fatalf("loadStreamer() = nil, want a streamer")
@@ -184,7 +184,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 	t.Run("a channel Twitch does not know", func(t *testing.T) {
 		h := setup(t, options)
 
-		got := h.miner.loadStreamer("ghost")
+		got, _ := h.miner.loadStreamer("ghost")
 
 		if got != nil {
 			t.Errorf("loadStreamer() = %+v, want nil", got)
@@ -213,7 +213,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h.twitch.Channels["newlogin"] = &fakeChannel{ID: "123", Points: 250}
 		h.cache.UpdateFromStreamer(&domain.Streamer{Username: "oldlogin", ChannelID: "123"}, testNow.Add(-time.Hour))
 
-		got := h.miner.loadStreamer("oldlogin")
+		got, _ := h.miner.loadStreamer("oldlogin")
 
 		if got == nil {
 			t.Fatalf("loadStreamer() = nil, want a streamer")
@@ -227,7 +227,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h := setup(t, options)
 		h.cache.UpdateFromStreamer(&domain.Streamer{Username: "ghost"}, testNow.Add(-time.Hour))
 
-		if got := h.miner.loadStreamer("ghost"); got != nil {
+		if got, _ := h.miner.loadStreamer("ghost"); got != nil {
 			t.Errorf("loadStreamer() = %+v, want nil", got)
 		}
 	})
@@ -237,7 +237,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h.twitch.Channels["alice"] = &fakeChannel{ID: "1", Points: 250}
 		h.twitch.Fail["LoadChannelPointsContext"] = errors.New("503")
 
-		got := h.miner.loadStreamer("alice")
+		got, _ := h.miner.loadStreamer("alice")
 
 		if got == nil {
 			t.Fatalf("loadStreamer() = nil, want a streamer")
@@ -259,7 +259,7 @@ func TestMiner_loadStreamer(t *testing.T) {
 		h.twitch.Channels["alice"] = &fakeChannel{ID: "1", Points: 250, Online: true}
 		h.twitch.Fail["CheckStreamerOnline"] = errors.New("503")
 
-		got := h.miner.loadStreamer("alice")
+		got, _ := h.miner.loadStreamer("alice")
 
 		if got == nil {
 			t.Fatalf("loadStreamer() = nil, want a streamer")

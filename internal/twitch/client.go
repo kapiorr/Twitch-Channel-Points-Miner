@@ -18,6 +18,7 @@ import (
 	"github.com/kWAYTV/twitch-points-miner/internal/events"
 	"github.com/kWAYTV/twitch-points-miner/internal/privacy"
 	"github.com/kWAYTV/twitch-points-miner/internal/random"
+	"github.com/kWAYTV/twitch-points-miner/internal/stoppable"
 	"github.com/kWAYTV/twitch-points-miner/internal/twitchapi"
 )
 
@@ -68,7 +69,9 @@ type Client struct {
 	// playlistFailures holds the streamers whose playlist check is failing,
 	// so the failure is logged once and not on every minute watched.
 	playlistFailures sync.Map
-	// sleep replaces time.Sleep when set, so waits can be skipped under test.
+	// stop ends the client's waits once it is closed.
+	stop <-chan struct{}
+	// sleep replaces the real wait when set, so waits can be skipped under test.
 	sleep func(time.Duration)
 	// now replaces time.Now when set.
 	now func() time.Time
@@ -94,14 +97,17 @@ type clientParts struct {
 	http          *http.Client
 	logger        debugLogger
 	anonymizer    *privacy.Anonymizer
+	stop          <-chan struct{}
 	sleep         func(time.Duration)
 	now           func() time.Time
 	lookupHost    func(ctx context.Context, host string) ([]string, error)
 }
 
-func NewClient(username, userAgent string, logger debugLogger, anonymizer *privacy.Anonymizer) (*Client, error) {
+// NewClient returns a client for an account that has yet to log in. Closing
+// stop ends whatever it is waiting for.
+func NewClient(username, userAgent string, logger debugLogger, anonymizer *privacy.Anonymizer, stop <-chan struct{}) (*Client, error) {
 	deviceID := random.String(32)
-	login, err := auth.NewLogin(twitchapi.ClientID, deviceID, username, userAgent)
+	login, err := auth.NewLogin(twitchapi.ClientID, deviceID, username, userAgent, stop)
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +121,7 @@ func NewClient(username, userAgent string, logger debugLogger, anonymizer *priva
 		http:          login.Client(),
 		logger:        logger,
 		anonymizer:    anonymizer,
+		stop:          stop,
 		lookupHost:    net.DefaultResolver.LookupHost,
 	}), nil
 }
@@ -134,6 +141,7 @@ func newClient(parts clientParts) *Client {
 		spadeRegex:     regexp.MustCompile(`"spade_url":"(.*?)"`),
 		logger:         parts.logger,
 		anonymizer:     parts.anonymizer,
+		stop:           parts.stop,
 		sleep:          parts.sleep,
 		now:            parts.now,
 		lookupHost:     parts.lookupHost,
@@ -270,11 +278,22 @@ func (t *Client) timeNow() time.Time {
 	return time.Now()
 }
 
-// pause waits for d between the steps of a slow exchange with Twitch.
-func (t *Client) pause(d time.Duration) {
+// errSessionEnded is what a slow exchange with Twitch gives up with when the
+// session ends in the middle of it.
+var errSessionEnded = errors.New("the session ended")
+
+// pause waits for d between the steps of a slow exchange with Twitch. It
+// returns errSessionEnded when there is no point in the next step.
+func (t *Client) pause(d time.Duration) error {
 	if t.sleep != nil {
 		t.sleep(d)
-		return
+	} else {
+		stoppable.Wait(d, t.stop)
 	}
-	time.Sleep(d)
+	select {
+	case <-t.stop:
+		return errSessionEnded
+	default:
+		return nil
+	}
 }

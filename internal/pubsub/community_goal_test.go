@@ -72,8 +72,8 @@ func TestClient_processCommunityPointChannel(t *testing.T) {
 
 		h.receive(t, "community-points-channel-v1.123", `{"type":"community-goal-created","data":{"community_goal":{"title":"New emote"}}}`)
 
-		if wantGoals := map[string]*domain.CommunityGoal{}; !reflect.DeepEqual(streamer.CommunityGoals, wantGoals) {
-			t.Errorf("goals = %+v, want %+v", streamer.CommunityGoals, wantGoals)
+		if len(streamer.CommunityGoals) != 0 {
+			t.Errorf("goals = %+v, want none", streamer.CommunityGoals)
 		}
 		if got, want := h.account.GoalContributions, []string{"tester"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("goal contributions = %q, want %q", got, want)
@@ -86,8 +86,8 @@ func TestClient_processCommunityPointChannel(t *testing.T) {
 
 		h.receive(t, "community-points-channel-v1.123", `{"type":"community-goal-created"}`)
 
-		if wantGoals := map[string]*domain.CommunityGoal{}; !reflect.DeepEqual(streamer.CommunityGoals, wantGoals) {
-			t.Errorf("goals = %+v, want %+v", streamer.CommunityGoals, wantGoals)
+		if len(streamer.CommunityGoals) != 0 {
+			t.Errorf("goals = %+v, want none", streamer.CommunityGoals)
 		}
 		if got, want := h.account.GoalContributions, []string{"tester"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("goal contributions = %q, want %q", got, want)
@@ -138,8 +138,8 @@ func TestClient_processCommunityPointChannel(t *testing.T) {
 
 		h.receive(t, "community-points-channel-v1.123", `{"type":"custom-reward-created"}`)
 
-		if wantGoals := map[string]*domain.CommunityGoal{}; !reflect.DeepEqual(streamer.CommunityGoals, wantGoals) {
-			t.Errorf("goals = %+v, want %+v", streamer.CommunityGoals, wantGoals)
+		if len(streamer.CommunityGoals) != 0 {
+			t.Errorf("goals = %+v, want none", streamer.CommunityGoals)
 		}
 		if got := h.effects(); !reflect.DeepEqual(got, effects{}) {
 			t.Errorf("effects = %+v, want none", got)

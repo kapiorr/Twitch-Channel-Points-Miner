@@ -34,15 +34,35 @@ func parsePrivmsg(line string) (nick, msg string, ok bool) {
 }
 
 // mentions reports whether msg names username, which is in lower case: as
-// @username, or, when bareName is set, as the name alone.
+// @username, or, when bareName is set, as the name alone. A longer name or
+// word that contains it is not a mention.
 func mentions(msg, username string, bareName bool) bool {
-	msgLower := strings.ToLower(msg)
-	target := "@" + username
-	mentioned := strings.Contains(msgLower, target)
-	if bareName && !mentioned {
-		mentioned = strings.Contains(msgLower, username)
+	if username == "" {
+		return false
 	}
-	return mentioned
+	msg = strings.ToLower(msg)
+	for at := 0; ; at++ {
+		found := strings.Index(msg[at:], username)
+		if found < 0 {
+			return false
+		}
+		at += found
+		end := at + len(username)
+		if end < len(msg) && isNameByte(msg[end]) {
+			continue
+		}
+		if at > 0 && msg[at-1] == '@' {
+			return true
+		}
+		if bareName && (at == 0 || !isNameByte(msg[at-1])) {
+			return true
+		}
+	}
+}
+
+// isNameByte reports whether c can be part of a Twitch login.
+func isNameByte(c byte) bool {
+	return c == '_' || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
 }
 
 // mentionLine is what the log says about a mention.

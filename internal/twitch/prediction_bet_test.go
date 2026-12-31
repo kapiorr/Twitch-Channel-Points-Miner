@@ -1,6 +1,8 @@
 package twitch
 
 import (
+	"errors"
+	"net"
 	"regexp"
 	"testing"
 
@@ -100,4 +102,31 @@ func TestClient_MakePrediction(t *testing.T) {
 			t.Errorf("MakePrediction error = %v, want %s", err, want)
 		}
 	})
+}
+
+// Only a bet that Twitch may have taken is worth waiting for.
+func TestClient_MakePrediction_refused(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		answer reply
+		want   bool
+	}{
+		{"a login without the right to bet", code(403, ""), true},
+		{"too many requests", code(429, ""), true},
+		{"no connection", reply{err: &net.OpError{Op: "dial", Err: errors.New("refused")}}, true},
+		{"an outage", code(503, ""), false},
+		{"a request that took too long", code(408, ""), false},
+		{"a connection lost half way", reply{err: &net.OpError{Op: "read", Err: errors.New("reset")}}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, fake := setup(t)
+			fake.twitch.answer("MakePrediction", "", tt.answer)
+
+			err := client.MakePrediction(newBet(10))
+
+			if got := errors.As(err, new(prediction.RefusedError)); err == nil || got != tt.want {
+				t.Errorf("error = %v, refused %t, want %t", err, got, tt.want)
+			}
+		})
+	}
 }

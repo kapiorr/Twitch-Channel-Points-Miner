@@ -64,7 +64,7 @@ func (t *Client) claimBonusTV(streamer *domain.Streamer, claimID string) error {
 	respBody, _ := io.ReadAll(resp.Body)
 
 	t.debugf("ClaimCommunityPoints status=%d", resp.StatusCode)
-	t.deepDebugf("ClaimCommunityPoints status=%d headers=%v req=%s resp=%s", resp.StatusCode, req.Header, strings.TrimSpace(string(reqBody)), strings.TrimSpace(string(respBody)))
+	t.deepDebugf("ClaimCommunityPoints status=%d headers=%v req=%s resp=%s", resp.StatusCode, loggedHeaders(req.Header), strings.TrimSpace(string(reqBody)), strings.TrimSpace(string(respBody)))
 
 	if resp.StatusCode != http.StatusOK {
 		if t.anonymizer.Enabled() {

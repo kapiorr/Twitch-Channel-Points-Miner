@@ -19,7 +19,8 @@ func describeMention(head string) (Message, bool) {
 	}
 	nick := strings.TrimSpace(left[:at])
 	channel := strings.TrimSpace(left[at+len(" at #"):])
-	if nick == "" || channel == "" {
+	// Logins hold no spaces. Anything else is another event that quotes such a line.
+	if nick == "" || channel == "" || strings.Contains(nick, " ") || strings.Contains(channel, " ") {
 		return Message{}, false
 	}
 	return newMessage(nick+" mentioned you in #"+channel, `"`+wrote+`"`), true

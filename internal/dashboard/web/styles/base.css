@@ -12,6 +12,8 @@ h1, h2, h3 { font-weight: 500; }
 kbd { display: inline-block; min-width: 20px; height: 20px; padding: 0 4px; border: 1px solid var(--hair); border-bottom-width: 2px; border-radius: 4px; background: var(--card); color: var(--ink2); font: 11px/16px var(--mono); text-align: center; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); opacity: .5; }
 .on > .dot, .dot.on { background: var(--online); border-color: var(--online); opacity: 1; }
+/* A ring marks the channels being watched right now. */
+.watched > .dot, .dot.watched { outline: 1px solid var(--online); outline-offset: 2px; }
 /* A dotted leader carries the eye from a name to its figure, as in a ledger. */
 .lead, .stats dt::after { flex: 1; min-width: 12px; border-bottom: 1px dotted var(--muted); opacity: .55; }
 

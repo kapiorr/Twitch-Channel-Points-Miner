@@ -8,8 +8,11 @@ import (
 )
 
 type Streamer struct {
-	Username                     string             `json:"username"`
-	ChannelID                    string             `json:"channel_id"`
+	Username  string `json:"username"`
+	ChannelID string `json:"channel_id"`
+	// ChannelPoints, ActiveMultipliers and CommunityGoals are shared by
+	// everything that works on a streamer at once. A streamer in use is read
+	// and changed through the methods for them.
 	ChannelPoints                int                `json:"channel_points"`
 	Settings                     StreamerSettings   `json:"settings"`
 	StreamerURL                  string             `json:"-"`
@@ -29,6 +32,10 @@ type Streamer struct {
 	History                      map[string]*HistoryEntry
 	HistoryMu                    sync.Mutex
 	CommunityGoals               map[string]*CommunityGoal `json:"-"`
+	sharedMu                     sync.Mutex
+	// Contributing is held while points go into the streamer's community
+	// goals, so that two updates at once don't both give.
+	Contributing sync.Mutex `json:"-"`
 
 	// ChannelPointsDisabled is set when the channel has channel points turned off,
 	// so watching it for a watch streak earns nothing.
@@ -60,24 +67,15 @@ func (s *Streamer) DisplayName() string {
 	return textcase.UpperFirst(s.Username)
 }
 
-// Spend takes points off the balance, which never goes below zero.
-func (s *Streamer) Spend(points int) {
-	s.ChannelPoints -= points
-	if s.ChannelPoints < 0 {
-		s.ChannelPoints = 0
+// GainsByReason is a copy of what was gained so far, by reason.
+func (s *Streamer) GainsByReason() map[string]HistoryEntry {
+	s.HistoryMu.Lock()
+	defer s.HistoryMu.Unlock()
+	gains := make(map[string]HistoryEntry, len(s.History))
+	for reason, entry := range s.History {
+		gains[reason] = *entry
 	}
-}
-
-func (s *Streamer) HasActiveMultipliers() bool {
-	return len(s.ActiveMultipliers) > 0
-}
-
-func (s *Streamer) TotalMultiplier() float64 {
-	total := 0.0
-	for _, mult := range s.ActiveMultipliers {
-		total += mult.Factor
-	}
-	return total
+	return gains
 }
 
 func (s *Streamer) PredictionWindowSeconds(predictionWindow float64) float64 {
@@ -97,7 +95,7 @@ func (s *Streamer) PredictionWindowSeconds(predictionWindow float64) float64 {
 		}
 		return 0
 	case DelayModePercentage:
-		return predictionWindow * delay
+		return min(predictionWindow*delay, predictionWindow)
 	default:
 		return predictionWindow
 	}

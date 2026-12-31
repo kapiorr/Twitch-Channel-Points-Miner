@@ -15,7 +15,9 @@ func (s *Store) RecordEvent(event, message string) {
 		if name == "" {
 			return
 		}
-		s.streamers[name].online = typ == "STREAMER_ONLINE"
+		st := s.streamers[name]
+		st.online = typ == "STREAMER_ONLINE"
+		st.watching = st.watching && st.online
 	}
 	if name == "" {
 		name = globalName

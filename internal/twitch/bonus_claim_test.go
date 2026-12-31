@@ -185,7 +185,7 @@ func TestClient_ClaimBonus(t *testing.T) {
 		wantLines := []string{
 			"debug: Client version updated to " + buildID,
 			"debug: ClaimCommunityPoints status=200",
-			"deep: ClaimCommunityPoints status=200 headers=map[Authorization:[OAuth token] Client-Id:[ue6666qo983tsx6so1t0vnawi233wa] Client-Session-Id:[session] Client-Version:[" + buildID + "] Content-Type:[application/json] Cookie:[auth-token=token; persistent=user-id] User-Agent:[agent] X-Device-Id:[device]]" +
+			"deep: ClaimCommunityPoints status=200 headers=map[Authorization:[hidden] Client-Id:[ue6666qo983tsx6so1t0vnawi233wa] Client-Session-Id:[session] Client-Version:[" + buildID + "] Content-Type:[application/json] Cookie:[hidden] User-Agent:[agent] X-Device-Id:[device]]" +
 				" req=" + claimRequest + " resp=" + claimSucceeded,
 		}
 		if !equal(fake.logger.Lines, wantLines) {

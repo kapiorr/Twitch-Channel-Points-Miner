@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/humanize"
+	"github.com/kWAYTV/twitch-points-miner/internal/stoppable"
 	"github.com/kWAYTV/twitch-points-miner/internal/twitchapi"
 )
 
@@ -13,7 +14,8 @@ type environment struct {
 	now      func() time.Time
 	// after runs f once d has passed, without blocking.
 	after func(d time.Duration, f func())
-	sleep func(d time.Duration)
+	// wait blocks for d, or until stop is closed.
+	wait func(d time.Duration, stop <-chan struct{})
 	// human varies when bets are placed and how soon a claim or a raid is
 	// answered. Nil keeps every timing exact.
 	human *humanize.Timing
@@ -25,6 +27,6 @@ func twitchEnvironment() environment {
 		endpoint: twitchapi.WebsocketURL,
 		now:      time.Now,
 		after:    func(d time.Duration, f func()) { time.AfterFunc(d, f) },
-		sleep:    time.Sleep,
+		wait:     func(d time.Duration, stop <-chan struct{}) { stoppable.Wait(d, stop) },
 	}
 }

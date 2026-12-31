@@ -9,17 +9,14 @@ import (
 )
 
 // installedUpdate reports whether a newer release replaced this binary, in
-// which case the new one has already been started.
-func installedUpdate(cfg config) bool {
+// which case the new one has already been started, in startDir.
+func installedUpdate(cfg config, startDir string) bool {
 	if !cfg.AutoUpdate || autoUpdateDisabled(os.Getenv("TCPM_DISABLE_AUTO_UPDATE")) {
 		return false
 	}
-	updated, err := update.RunAutoUpdate()
+	updated, err := update.RunAutoUpdate(startDir)
 	if err != nil {
 		log.Printf("auto-update failed: %v", err)
-	}
-	if updated {
-		log.Printf("auto-update installed a newer version; restarting...")
 	}
 	return updated
 }

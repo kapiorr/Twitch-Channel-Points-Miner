@@ -29,10 +29,10 @@ func decideBet(event *prediction.Event) (prediction.Decision, *skippedBet) {
 		return prediction.Decision{}, &skippedBet{
 			events.EventBetFilters,
 			"balance below minimum_points",
-			fmt.Sprintf("balance %d <= minimum_points %d", streamer.ChannelPoints, *bet.MinimumPoints),
+			fmt.Sprintf("balance %d <= minimum_points %d", streamer.Points(), *bet.MinimumPoints),
 		}
 	}
-	decision := event.Decide(streamer.ChannelPoints)
+	decision := event.Decide(streamer.Points())
 	if decision.OutcomeID == "" {
 		return decision, &skippedBet{events.EventBetGeneral, "no outcome selected", "no outcome selected"}
 	}
@@ -43,7 +43,7 @@ func decideBet(event *prediction.Event) (prediction.Decision, *skippedBet) {
 		reason := "nothing to win: no points on any other outcome"
 		return decision, &skippedBet{events.EventBetFilters, reason, reason}
 	}
-	if bet.Strategy == domain.StrategyKelly && decision.Amount == 0 && streamer.ChannelPoints >= prediction.MinimumStake {
+	if bet.Strategy == domain.StrategyKelly && decision.Amount == 0 && streamer.Points() >= prediction.MinimumStake {
 		reason := "no outcome is underpriced enough to be worth a bet"
 		return decision, &skippedBet{events.EventBetFilters, reason, reason + passedOver(event)}
 	}
@@ -70,7 +70,7 @@ func nothingToWin(event *prediction.Event, decision prediction.Decision) bool {
 // minimum_points, where no bet is placed.
 func belowMinimumPoints(streamer *domain.Streamer) bool {
 	minimum := streamer.Settings.Bet.MinimumPoints
-	return minimum != nil && streamer.ChannelPoints <= *minimum
+	return minimum != nil && streamer.Points() <= *minimum
 }
 
 func filterSkip(reason string, compared float64) *skippedBet {
@@ -86,8 +86,8 @@ func filterSkip(reason string, compared float64) *skippedBet {
 
 // stakeTooSmall says which limit kept the stake under Twitch's minimum.
 func stakeTooSmall(streamer *domain.Streamer, stake int) string {
-	if streamer.ChannelPoints < prediction.MinimumStake {
-		return fmt.Sprintf("balance %d below Twitch minimum %d", streamer.ChannelPoints, prediction.MinimumStake)
+	if streamer.Points() < prediction.MinimumStake {
+		return fmt.Sprintf("balance %d below Twitch minimum %d", streamer.Points(), prediction.MinimumStake)
 	}
 	if limit := streamer.Settings.Bet.MaxPoints; limit != nil && *limit < prediction.MinimumStake {
 		return fmt.Sprintf("max_points %d below Twitch minimum %d", *limit, prediction.MinimumStake)

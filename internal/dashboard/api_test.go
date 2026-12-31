@@ -39,8 +39,8 @@ func TestGET_api_streamers(t *testing.T) {
 			t.Errorf("status = %d, want 200", resp.StatusCode)
 		}
 		want := `{"now":1700000120000,"streamers":[` +
-			`{"name":"alice","points":1010,"session_gain":10,"online":false,"updated":1700000060000},` +
-			`{"name":"bob","points":500,"session_gain":0,"online":true,"updated":1700000120000}],` +
+			`{"name":"alice","points":1010,"session_gain":10,"online":false,"watching":false,"updated":1700000060000},` +
+			`{"name":"bob","points":500,"session_gain":0,"online":true,"watching":false,"updated":1700000120000}],` +
 			`"totals":{"points":1510,"session_gain":10,"online":1,"count":2}}`
 		if got := string(body); got != want {
 			t.Errorf("body = %s, want %s", got, want)

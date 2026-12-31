@@ -48,6 +48,8 @@ type world struct {
 	sleep func(time.Duration)
 	// human varies the timings; exact when left nil.
 	human *humanize.Timing
+	// bets is what earlier sessions bet on; nothing when left nil.
+	bets *prediction.Ledger
 }
 
 type harness struct {
@@ -78,11 +80,14 @@ func setup(w world) *harness {
 	if w.sleep == nil {
 		w.sleep = func(time.Duration) {}
 	}
+	if w.bets == nil {
+		w.bets = prediction.NewLedger("")
+	}
 	env := environment{
 		endpoint: w.endpoint,
 		now:      func() time.Time { return w.now },
 		after:    func(d time.Duration, f func()) { h.timers = append(h.timers, timer{d, f}) },
-		sleep:    w.sleep,
+		wait:     func(d time.Duration, _ <-chan struct{}) { w.sleep(d) },
 		human:    w.human,
 	}
 	onGain := func(s *domain.Streamer, earned int, reason string, balance int) {
@@ -99,7 +104,7 @@ func setup(w world) *harness {
 	if w.noHandlers {
 		handlers = Handlers{}
 	}
-	h.client = newClient(env, h.account, logger, privacy.New(w.anonymise), w.streamers, handlers)
+	h.client = newClient(env, h.account, logger, privacy.New(w.anonymise), w.streamers, handlers, w.bets)
 	return h
 }
 

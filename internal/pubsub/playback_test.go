@@ -95,6 +95,17 @@ func TestClient_processPlaybackMessage(t *testing.T) {
 		}
 	})
 
+	t.Run("viewcount while known to be online", func(t *testing.T) {
+		h := setup(world{streamers: []*domain.Streamer{{Username: "tester", ChannelID: "123", IsOnline: true}}})
+		h.account.LiveErr = errors.New("Twitch was asked")
+
+		h.receive(t, "video-playback-by-id.123", `{"type":"viewcount","viewers":42}`)
+
+		if got := h.effects(); !reflect.DeepEqual(got, effects{}) {
+			t.Errorf("effects = %+v, want none", got)
+		}
+	})
+
 	t.Run("viewcount while not live", func(t *testing.T) {
 		h := setup(world{streamers: []*domain.Streamer{{Username: "tester", ChannelID: "123"}}})
 		h.account.Live = false

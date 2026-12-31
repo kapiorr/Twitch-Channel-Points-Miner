@@ -69,6 +69,20 @@ func TestClient_logResponseError(t *testing.T) {
 		}
 	})
 
+	t.Run("a rejected token, logs anonymised", func(t *testing.T) {
+		h := setup(world{anonymise: true})
+
+		h.client.logResponseError(1, map[string]interface{}{"type": "RESPONSE", "error": "ERR_BADAUTH"})
+
+		want := []string{
+			"error: PubSub[1] RESPONSE error: ERR_BADAUTH",
+			fmt.Sprintf("error: PubSub[1] ERR_BADAUTH: most likely you have an outdated cookie file %q. Delete this file and try again.", filepath.FromSlash("cookies/<username>.json")),
+		}
+		if got := h.logger.Lines; !reflect.DeepEqual(got, want) {
+			t.Errorf("lines = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("a rejected token, login unknown", func(t *testing.T) {
 		h := setup(world{})
 		h.account.Login = ""

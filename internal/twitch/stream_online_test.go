@@ -203,7 +203,7 @@ func TestClient_CheckStreamerOnline(t *testing.T) {
 		if !errors.Is(err, ErrChannelNotFound) {
 			t.Errorf("CheckStreamerOnline error = %v, want it to wrap ErrChannelNotFound", err)
 		}
-		if want := "missing user data for streamer: channel not found"; errorText(err) != want {
+		if want := "missing user data: channel not found"; errorText(err) != want {
 			t.Errorf("CheckStreamerOnline error = %v, want %s", err, want)
 		}
 		if !online {

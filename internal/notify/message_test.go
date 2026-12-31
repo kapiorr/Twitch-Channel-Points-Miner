@@ -311,3 +311,15 @@ func TestWatchStreak(t *testing.T) {
 		})
 	}
 }
+
+func TestDescribe_mentionThatReadsLikeAnotherEvent(t *testing.T) {
+	for line, want := range map[string]Message{
+		"bob at #alice wrote: @me carol is online":        {"bob mentioned you in #alice", []string{`"@me carol is online"`}},
+		"bob at #alice wrote: @me hi | playing: Fortnite": {"bob mentioned you in #alice", []string{`"@me hi | playing: Fortnite"`}},
+		"Alice is online | playing: a at #b wrote: c":     {"Alice is online", []string{"Playing a at #b wrote: c"}},
+	} {
+		if got := Describe(line); !reflect.DeepEqual(got, want) {
+			t.Errorf("Describe(%q) = %+v, want %+v", line, got, want)
+		}
+	}
+}

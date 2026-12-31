@@ -27,7 +27,7 @@ func (p *Client) react(key string, act func()) {
 	if pending {
 		return
 	}
-	p.env.after(pause, func() {
+	p.later(pause, func() {
 		defer func() {
 			p.reactingMu.Lock()
 			delete(p.reacting, key)

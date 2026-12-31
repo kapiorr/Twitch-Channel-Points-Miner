@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
+	"os"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -23,7 +25,17 @@ func writeSettings(path string, settings map[string]interface{}) error {
 	if err != nil {
 		return err
 	}
-	return jsonfile.Write(path, raw, 0o644)
+	return jsonfile.Write(path, raw, configMode(os.Stat(path)))
+}
+
+// configMode is who may read the config, which can hold a webhook address and
+// access tokens: only its owner, and for a file that exists whoever could
+// before, except every other user of the computer.
+func configMode(existing fs.FileInfo, err error) fs.FileMode {
+	if err != nil {
+		return 0o600
+	}
+	return existing.Mode().Perm() &^ 0o007
 }
 
 // formatSettings renders the config as JSON, laid out as configLayout says.

@@ -26,10 +26,11 @@ type Event struct {
 	Outcomes      []Outcome
 	Decision      Decision
 	Basis         Basis
-	BetPlaced     bool
-	BetConfirmed  bool
-	ResultType    string
-	ResultString  string
+	// Strategy decided the bet, when it is not the streamer's current one.
+	Strategy     domain.Strategy
+	Bet          BetState
+	ResultType   string
+	ResultString string
 }
 
 func NewEvent(streamer *domain.Streamer, event map[string]interface{}) *Event {
@@ -59,11 +60,18 @@ func newEventAt(streamer *domain.Streamer, event map[string]interface{}, now tim
 		Status:        status,
 		CreatedAt:     created,
 		WindowSeconds: window,
-		BetPlaced:     false,
 	}
 	rawOutcomes, _ := event["outcomes"].([]interface{})
 	pe.UpdateOutcomes(rawOutcomes)
 	return pe
+}
+
+// strategy is the strategy the event's bet was decided with.
+func (p *Event) strategy() domain.Strategy {
+	if p.Strategy == "" && p.Streamer != nil {
+		return p.Streamer.Settings.Bet.Strategy
+	}
+	return p.Strategy
 }
 
 func (p *Event) UpdateOutcomes(outcomes []interface{}) {

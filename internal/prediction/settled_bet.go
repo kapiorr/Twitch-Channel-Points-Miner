@@ -31,6 +31,7 @@ type SettledBet struct {
 func (p *Event) Settled(result string, gained int) SettledBet {
 	bet := SettledBet{
 		Title:       p.Title,
+		Strategy:    string(p.strategy()),
 		Outcome:     p.Decision.OutcomeID,
 		Stake:       p.Decision.Amount,
 		Voters:      p.Basis.Voters,
@@ -46,7 +47,6 @@ func (p *Event) Settled(result string, gained int) SettledBet {
 	}
 	if p.Streamer != nil {
 		bet.Streamer = p.Streamer.Username
-		bet.Strategy = string(p.Streamer.Settings.Bet.Strategy)
 	}
 	return bet
 }

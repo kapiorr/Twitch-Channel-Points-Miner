@@ -44,12 +44,9 @@ func (t *Client) UpdateStream(streamer *domain.Streamer) error {
 	eventProps := minuteWatchedProperties(streamer.ChannelID, streamer.Stream.BroadcastID, t.twitchLogin.UserID(), streamer.Username, game)
 	gameName, hasGameName := game["name"].(string)
 	if hasGameName && gameName != "" && streamer.Settings.ClaimDrops {
-		// campaigns, hasGameDrops, err := t.CampaignIDsForStreamer(streamer)
 		campaigns, err := t.CampaignIDsForStreamer(streamer)
 		if err == nil {
 			streamer.Stream.CampaignIDs = campaigns
-			// streamer.Stream.CampaignsResolved = true
-			// streamer.Stream.DropsActive = hasGameDrops
 		}
 	}
 	streamer.Stream.Payload = []map[string]interface{}{

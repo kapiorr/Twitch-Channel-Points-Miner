@@ -22,18 +22,19 @@ var (
 	crateDrop   = ClaimedDrop{RewardName: "Crate", CampaignName: "Summer", GameName: "Tanks", CurrentValue: 60, RequiredValue: 60}
 )
 
-func TestClient_ClaimDrop(t *testing.T) {
+func TestClient_claimDrop(t *testing.T) {
 	t.Run("a drop Twitch grants", func(t *testing.T) {
 		client, fake := setup(t)
 		fake.twitch.answer("DropsPage_ClaimDropRewards", "", ok(dropGranted))
 
-		claimed, err := client.ClaimDrop("drop-1")
+		answer, err := client.claimDrop("drop-1")
+		claimed := answer.settled() && answer.accountConnected
 
 		if err != nil {
-			t.Fatalf("ClaimDrop error = %v, want none", err)
+			t.Fatalf("claimDrop error = %v, want none", err)
 		}
 		if !claimed {
-			t.Errorf("ClaimDrop = false, want true")
+			t.Errorf("claimDrop claimed = false, want true")
 		}
 		if got, want := fake.twitch.sent("DropsPage_ClaimDropRewards"), []string{firstDropVariables}; !equal(got, want) {
 			t.Errorf("drop claims sent = %v, want %v", got, want)
@@ -44,13 +45,14 @@ func TestClient_ClaimDrop(t *testing.T) {
 		client, fake := setup(t)
 		fake.twitch.answer("DropsPage_ClaimDropRewards", "", ok(`{"data":{"claimDropRewards":{"status":"DROP_INSTANCE_ALREADY_CLAIMED"}}}`))
 
-		claimed, err := client.ClaimDrop("drop-1")
+		answer, err := client.claimDrop("drop-1")
+		claimed := answer.settled() && answer.accountConnected
 
 		if err != nil {
-			t.Fatalf("ClaimDrop error = %v, want none", err)
+			t.Fatalf("claimDrop error = %v, want none", err)
 		}
 		if !claimed {
-			t.Errorf("ClaimDrop = false, want true")
+			t.Errorf("claimDrop claimed = false, want true")
 		}
 	})
 
@@ -58,13 +60,14 @@ func TestClient_ClaimDrop(t *testing.T) {
 		client, fake := setup(t)
 		fake.twitch.answer("DropsPage_ClaimDropRewards", "", ok(`{"data":{"claimDropRewards":{"status":"NOT_ELIGIBLE"}}}`))
 
-		claimed, err := client.ClaimDrop("drop-1")
+		answer, err := client.claimDrop("drop-1")
+		claimed := answer.settled() && answer.accountConnected
 
 		if err != nil {
-			t.Fatalf("ClaimDrop error = %v, want none", err)
+			t.Fatalf("claimDrop error = %v, want none", err)
 		}
 		if claimed {
-			t.Errorf("ClaimDrop = true, want false")
+			t.Errorf("claimDrop claimed = true, want false")
 		}
 	})
 
@@ -72,13 +75,14 @@ func TestClient_ClaimDrop(t *testing.T) {
 		client, fake := setup(t)
 		fake.twitch.answer("DropsPage_ClaimDropRewards", "", ok(`{"data":{"claimDropRewards":null}}`))
 
-		claimed, err := client.ClaimDrop("drop-1")
+		answer, err := client.claimDrop("drop-1")
+		claimed := answer.settled() && answer.accountConnected
 
 		if err != nil {
-			t.Fatalf("ClaimDrop error = %v, want none", err)
+			t.Fatalf("claimDrop error = %v, want none", err)
 		}
 		if claimed {
-			t.Errorf("ClaimDrop = true, want false")
+			t.Errorf("claimDrop claimed = true, want false")
 		}
 	})
 
@@ -86,13 +90,14 @@ func TestClient_ClaimDrop(t *testing.T) {
 		client, fake := setup(t)
 		fake.twitch.answer("DropsPage_ClaimDropRewards", "", down("connection refused"))
 
-		claimed, err := client.ClaimDrop("drop-1")
+		answer, err := client.claimDrop("drop-1")
+		claimed := answer.settled() && answer.accountConnected
 
 		if want := `Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
-			t.Errorf("ClaimDrop error = %v, want %s", err, want)
+			t.Errorf("claimDrop error = %v, want %s", err, want)
 		}
 		if claimed {
-			t.Errorf("ClaimDrop = true, want false")
+			t.Errorf("claimDrop claimed = true, want false")
 		}
 	})
 }
@@ -444,8 +449,8 @@ func TestClient_ClaimAllDropsFromInventoryWithStatuses(t *testing.T) {
 
 		claimed, statuses, err := client.ClaimAllDropsFromInventoryWithStatuses()
 
-		if err != nil {
-			t.Fatalf("ClaimAllDropsFromInventoryWithStatuses error = %v, want none: an unreadable inventory is an empty one", err)
+		if want := `Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
+			t.Errorf("ClaimAllDropsFromInventoryWithStatuses error = %v, want %s", err, want)
 		}
 		if claimed != nil {
 			t.Errorf("claimed = %+v, want none", claimed)

@@ -92,6 +92,6 @@ Points are always your points on that channel. On Telegram and Matrix the headli
 
 ## When a message does not arrive
 
-A delivery problem never stops the miner. The first failure is printed to the console once, with the reason the service gave; later failures are not logged. The tokens and the webhook URL are never printed.
+Notifications are sent in the background, up to 100 waiting per service. A message is tried again when the service is failing or asks to wait. A delivery problem never stops the miner. The first failure is printed to the console once, with the reason the service gave; later failures are not logged. The tokens and the webhook URL are never printed.
 
 See [troubleshooting](troubleshooting.md#notifications-do-not-arrive) for the usual causes.

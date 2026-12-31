@@ -6,7 +6,7 @@ import (
 
 func (p *Client) processRaidMessage(topic string, payload map[string]interface{}) error {
 	channelID := topicChannelID(topic, raidTopic)
-	streamer := p.streamerMap[channelID]
+	streamer := p.streamer(channelID)
 	if streamer == nil || !streamer.Settings.FollowRaid {
 		return nil
 	}

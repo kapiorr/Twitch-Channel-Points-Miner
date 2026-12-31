@@ -10,6 +10,7 @@ import (
 	"github.com/kWAYTV/twitch-points-miner/internal/humanize"
 	"github.com/kWAYTV/twitch-points-miner/internal/prediction"
 	"github.com/kWAYTV/twitch-points-miner/internal/privacy"
+	"github.com/kWAYTV/twitch-points-miner/internal/stoppable"
 )
 
 type Logger interface {
@@ -40,17 +41,24 @@ type Account interface {
 }
 
 type Client struct {
-	account     Account
-	logger      Logger
-	anonymizer  *privacy.Anonymizer
-	env         environment
-	streamers   []*domain.Streamer
-	streamerMap map[string]*domain.Streamer
+	account    Account
+	logger     Logger
+	anonymizer *privacy.Anonymizer
+	env        environment
+	following  following
 	// reacting holds what is being answered after a human pause, so a
 	// message Twitch repeats meanwhile is not answered twice.
 	reacting   map[string]struct{}
 	reactingMu sync.Mutex
 
+	// stop ends the client's work once it is closed; nil until Start.
+	stop <-chan struct{}
+	// work is everything the client has under way.
+	work stoppable.Group
+
+	// bets remembers what was bet on across sessions. predictions are the
+	// events being followed, whose contents change only under predMu.
+	bets        *prediction.Ledger
 	predictions map[string]*prediction.Event
 	// seenPredictions holds every event that was scheduled, or that the
 	// account bet on from elsewhere, so none is scheduled a second time.
@@ -104,10 +112,11 @@ func NewClient(
 	streamers []*domain.Streamer,
 	handlers Handlers,
 	human *humanize.Timing,
+	bets *prediction.Ledger,
 ) *Client {
 	env := twitchEnvironment()
 	env.human = human
-	return newClient(env, account, logger, anonymizer, streamers, handlers)
+	return newClient(env, account, logger, anonymizer, streamers, handlers, bets)
 }
 
 func newClient(
@@ -117,41 +126,79 @@ func newClient(
 	anonymizer *privacy.Anonymizer,
 	streamers []*domain.Streamer,
 	handlers Handlers,
+	bets *prediction.Ledger,
 ) *Client {
-	streamerMap := make(map[string]*domain.Streamer)
-	for _, s := range streamers {
-		if s.ChannelID != "" {
-			streamerMap[s.ChannelID] = s
-		}
-	}
-	return &Client{
+	client := &Client{
 		account:         account,
 		logger:          logger,
 		anonymizer:      anonymizer,
 		env:             env,
-		streamers:       streamers,
-		streamerMap:     streamerMap,
 		reacting:        make(map[string]struct{}),
 		predictions:     make(map[string]*prediction.Event),
 		seenPredictions: make(map[string]struct{}),
 		onGain:          handlers.Gain,
 		onPresence:      handlers.Presence,
 		onBetSettled:    handlers.BetSettled,
+		bets:            bets,
 	}
+	client.following.add(streamers)
+	client.followAwaitedBets()
+	return client
 }
 
+// Start connects to PubSub and answers what it says until stop is closed.
 func (p *Client) Start(stop <-chan struct{}) {
+	p.stop = stop
 	topics, err := p.buildTopics()
 	if err != nil {
 		p.logger.Errorf("PubSub topic error: %v", err)
 		return
 	}
-	go p.pollPendingClaims(stop)
-	batches := chunkTopics(topics, 50)
-	for i, batch := range batches {
-		idx := i + 1
-		go p.run(idx, batch, stop)
+	p.listenTo(topics)
+	p.work.Go(func() { p.pollPendingClaims(stop) })
+	p.work.Go(func() { p.watchOverdueBets(stop) })
+}
+
+// Follow adds streamers to a client that was started, on connections of their own.
+func (p *Client) Follow(streamers []*domain.Streamer) {
+	p.following.add(streamers)
+	topics, err := p.buildTopics()
+	if err != nil {
+		p.logger.Errorf("PubSub topic error: %v", err)
+		return
 	}
+	p.listenTo(topics)
+}
+
+// listenTo opens connections for the topics that have none yet.
+func (p *Client) listenTo(topics []string) {
+	for _, connection := range p.following.connect(topics) {
+		p.work.Go(func() { p.run(connection.index, connection.topics, p.stop) })
+	}
+}
+
+// Finish waits up to limit for what the client still has under way after stop
+// was closed, such as a bet that was just sent. Nothing new starts after it.
+func (p *Client) Finish(limit time.Duration) bool {
+	return p.work.End(limit)
+}
+
+func (p *Client) stopped() bool {
+	select {
+	case <-p.stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// later does something once d has passed, unless the client is stopped by then.
+func (p *Client) later(d time.Duration, act func()) {
+	p.env.after(d, func() {
+		if !p.stopped() {
+			p.work.Do(act)
+		}
+	})
 }
 
 func (p *Client) run(connIndex int, topics []string, stop <-chan struct{}) {
@@ -165,7 +212,7 @@ func (p *Client) run(connIndex int, topics []string, stop <-chan struct{}) {
 		if err := p.connectAndListen(connIndex, topics, stop); err != nil {
 			if errors.Is(err, ErrReconnectRequested) {
 				p.logger.Printf("PubSub[%d] reconnect requested; waiting ~60 seconds", connIndex)
-				p.env.sleep(60 * time.Second)
+				p.env.wait(60*time.Second, stop)
 				continue
 			}
 			if errors.As(err, new(droppedError)) {
@@ -173,7 +220,7 @@ func (p *Client) run(connIndex int, topics []string, stop <-chan struct{}) {
 			} else {
 				p.logger.Errorf("PubSub[%d] connection error: %v", connIndex, err)
 			}
-			p.env.sleep(10 * time.Second)
+			p.env.wait(10*time.Second, stop)
 		}
 	}
 }

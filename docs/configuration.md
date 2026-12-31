@@ -80,7 +80,7 @@ Explained in [predictions](predictions.md).
 | `make_predictions` | `true` | Place predictions. |
 | `bet.strategy` | `"KELLY"` | How the outcome is chosen: `KELLY`, `SMART`, `MOST_VOTED`, `HIGH_ODDS`, `PERCENTAGE`, `SMART_MONEY`, `NUMBER_1` to `NUMBER_8`. |
 | `bet.percentage` | `5` | Percent of the balance to bet. With `KELLY`, the most it may bet. |
-| `bet.percentage_gap` | `20` | For `SMART`: how close the two most-voted outcomes must be to switch to the highest odds. |
+| `bet.percentage_gap` | `20` | For `SMART`: how close the two most-voted outcomes must be to pick the one of them with the higher odds. |
 | `bet.max_points` | `50000` | Most points placed on one bet. |
 | `bet.minimum_points` | `0` | Do not bet while the balance is at or below this. |
 | `bet.stealth_mode` | `false` | Keep the stake under the highest bet on the outcome. |
@@ -114,6 +114,7 @@ Explained in [dashboard](dashboard.md).
 | `dashboard.enabled` | `true` | Record history and serve the web page. |
 | `dashboard.host` | `"127.0.0.1"` | Address to listen on. `0.0.0.0` answers on every interface. |
 | `dashboard.port` | `5000` | Port to listen on. |
+| `dashboard.allowed_hosts` | `[]` | Domain names the page may be opened under. IP addresses and names of the local network always work. |
 
 ## Console and logs
 
@@ -125,7 +126,7 @@ Explained in [dashboard](dashboard.md).
 | `show_game` | `true` | Show what a streamer is playing. |
 | `show_drops_progress` | `false` | Log drop progress at each inventory check. |
 | `show_watch_queue` | `false` | Explain which streamers got the watch slots and why. |
-| `save_logs` | `false` | Also write the console output to `log/<username>.log`. |
+| `save_logs` | `false` | Also write the console output to `log/<username>.log`, which starts again at 20 MB. The full one is kept as `<username>.log.1`. |
 | `timezone` | `null` (detect) | IANA name such as `Europe/Madrid`, for systems that cannot detect it. |
 | `anonymize_logs` | `false` | Replace streamer names and balances in logs with stand-ins. Also leaves out the login `show_username` adds. |
 | `debug` | `false` | `true` logs a summary of each request. `"full"` also logs full payloads, which are left out while logs are anonymised. |
@@ -172,7 +173,7 @@ These override the file and are mostly useful in containers.
 |---|---|
 | `TCPM_CONFIG` | Path of `config.json`. |
 | `TCPM_DATA_DIR` | Folder for `config.json`, `cookies/`, `log/` and `analytics/`. |
-| `TCPM_ANALYTICS_ADDR` | Dashboard listen address, for example `0.0.0.0:8080`. Overrides `dashboard.host` and `dashboard.port`. |
+| `TCPM_DASHBOARD_ADDR` | Dashboard listen address, for example `0.0.0.0:8080`. Overrides `dashboard.host` and `dashboard.port`. Its older name, `TCPM_ANALYTICS_ADDR`, still works. |
 | `TCPM_DISABLE_AUTO_UPDATE` | `1` turns the self-updater off whatever the config says. |
 | `TZ` | Time zone for timestamps in a container. |
 

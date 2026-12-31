@@ -9,6 +9,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
+	"github.com/kWAYTV/twitch-points-miner/internal/prediction"
 )
 
 func TestTopicsFor(t *testing.T) {
@@ -80,7 +81,7 @@ func TestTopicsFor(t *testing.T) {
 		},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			if got := topicsFor("999", row.streamers); !reflect.DeepEqual(got, row.want) {
+			if got := topicsFor("999", row.streamers, false); !reflect.DeepEqual(got, row.want) {
 				t.Errorf("topicsFor(\"999\", ...) = %q, want %q", got, row.want)
 			}
 		})
@@ -264,5 +265,18 @@ func TestTopicChannelID(t *testing.T) {
 				t.Errorf("topicChannelID(%q, %q) = %q, want %q", row.topic, row.family, got, row.want)
 			}
 		})
+	}
+}
+
+func TestClient_buildTopics_awaitedBet(t *testing.T) {
+	bets := prediction.NewLedger("")
+	betPlaced(t, world{streamers: bettors(), bets: bets})
+	h := setup(world{bets: bets})
+
+	got, err := h.client.buildTopics()
+
+	want := []string{"community-points-user-v1.999", "predictions-user-v1.999"}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("topics = %q, %v, want %q: the bet's result is still to come", got, err, want)
 	}
 }

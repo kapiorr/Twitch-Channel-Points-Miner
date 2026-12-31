@@ -13,7 +13,7 @@ func TestMiner_beat(t *testing.T) {
 
 	t.Run("a heartbeat file set", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "heartbeat")
-		m := New(Options{HeartbeatPath: path})
+		m := New(Options{HeartbeatPath: path}, nil)
 		m.clock = func() time.Time { return noon }
 
 		m.beat()
@@ -24,6 +24,6 @@ func TestMiner_beat(t *testing.T) {
 	})
 
 	t.Run("no heartbeat file set", func(t *testing.T) {
-		New(Options{}).beat()
+		New(Options{}, nil).beat()
 	})
 }

@@ -6,7 +6,7 @@ package twitchapi
 const (
 	URL           = "https://www.twitch.tv"
 	IRC           = "irc.chat.twitch.tv"
-	IRCPort       = 6667
+	IRCPort       = 6697 // encrypted
 	WebsocketURL  = "wss://pubsub-edge.twitch.tv/v1"
 	ClientID      = "ue6666qo983tsx6so1t0vnawi233wa"
 	DropID        = "c2542d6d-cd10-4532-919b-3d19f30a768b"

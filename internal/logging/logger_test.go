@@ -3,6 +3,8 @@ package logging
 import (
 	"bytes"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -31,10 +33,8 @@ func setupSaving(t *testing.T, settings LoggerSettings, username string) (*Logge
 	t.Helper()
 	dir := t.TempDir()
 	console := &bytes.Buffer{}
-	logger, file := newLogger(console, filepath.Join(dir, "log"), settings, username, func() time.Time { return now })
-	if file != nil {
-		t.Cleanup(func() { _ = file.Close() })
-	}
+	logger := newLogger(console, filepath.Join(dir, "log"), settings, username, func() time.Time { return now })
+	t.Cleanup(logger.Close)
 	return logger, console, dir
 }
 
@@ -131,8 +131,8 @@ func TestNewLogger(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "log", "tester.log"), []byte("an earlier line\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		logger, file := newLogger(&bytes.Buffer{}, filepath.Join(dir, "log"), LoggerSettings{Save: true}, "tester", func() time.Time { return now })
-		t.Cleanup(func() { _ = file.Close() })
+		logger := newLogger(&bytes.Buffer{}, filepath.Join(dir, "log"), LoggerSettings{Save: true}, "tester", func() time.Time { return now })
+		t.Cleanup(logger.Close)
 
 		logger.Printf("hello")
 
@@ -147,7 +147,7 @@ func TestNewLogger(t *testing.T) {
 			t.Fatal(err)
 		}
 		console := &bytes.Buffer{}
-		logger, _ := newLogger(console, filepath.Join(dir, "log"), LoggerSettings{Save: true}, "tester", func() time.Time { return now })
+		logger := newLogger(console, filepath.Join(dir, "log"), LoggerSettings{Save: true}, "tester", func() time.Time { return now })
 
 		logger.Printf("hello")
 
@@ -310,6 +310,7 @@ func TestLogger_Eventf(t *testing.T) {
 		logger, _ := setup(LoggerSettings{Discord: notify.DiscordSettings{WebhookAPI: discord.URL}})
 
 		logger.Eventf(events.EventStreamerOnline, "%sAlice%s (1.2k points) is Online!", ansi.ColorGreen, ansi.ColorReset)
+		logger.Close()
 
 		want := []notifytest.DiscordMessage{{
 			ContentType: "application/json",
@@ -343,6 +344,7 @@ func TestLogger_Eventf(t *testing.T) {
 		logger, _, _ := setupSaving(t, LoggerSettings{ShowUsername: true, Discord: notify.DiscordSettings{WebhookAPI: discord.URL}}, "tester")
 
 		logger.Eventf(events.EventStreamerOnline, "Alice (1.2k points) is Online!")
+		logger.Close()
 
 		want := []notifytest.DiscordMessage{{
 			ContentType: "application/json",
@@ -360,11 +362,28 @@ func TestLogger_Eventf(t *testing.T) {
 		logger, _ := setup(LoggerSettings{Discord: notify.DiscordSettings{WebhookAPI: discord.URL}})
 
 		logger.Printf("Alice (1.2k points) is Online!")
+		logger.Close()
 
 		if got := discord.Messages(); len(got) != 0 {
 			t.Errorf("discord received %+v, want nothing", got)
 		}
 	})
+}
+
+func TestLogger_slowDiscord(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer server.Close()
+	logger, console := setup(LoggerSettings{Discord: notify.DiscordSettings{WebhookAPI: server.URL}})
+
+	// With Discord still holding its answer back, this returns.
+	logger.Eventf(events.EventStreamerOnline, "Alice is online")
+	close(release)
+	logger.Close()
+
+	if got, want := console.String(), "[INFO] 15:04 25/11/26: Alice is online\n"; got != want {
+		t.Errorf("console shows %q, want %q", got, want)
+	}
 }
 
 func TestLogger_EmojiEventf(t *testing.T) {

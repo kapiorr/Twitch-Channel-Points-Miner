@@ -12,8 +12,11 @@ import (
 // userConfigFolder is where the config goes when the usual place is not writable.
 const userConfigFolder = "TwitchChannelPointsMiner"
 
+// shouldFallbackToUserConfig reports whether loading failed because the usual
+// place can't be written to. A config that exists there but can't be read is
+// the user's, and is not passed over for a new one.
 func shouldFallbackToUserConfig(err error) bool {
-	if err == nil {
+	if err == nil || errors.As(err, new(unreadableConfigError)) {
 		return false
 	}
 	if os.IsPermission(err) {

@@ -82,7 +82,7 @@ func TestClient_GetUserByID(t *testing.T) {
 		if !errors.Is(err, ErrChannelNotFound) {
 			t.Errorf("GetUserByID error = %v, want it to wrap ErrChannelNotFound", err)
 		}
-		if want := "channel id 123456 not found: channel not found"; errorText(err) != want {
+		if want := "channel id not found: channel not found"; errorText(err) != want {
 			t.Errorf("GetUserByID error = %v, want %s", err, want)
 		}
 		if user != nil {
@@ -193,7 +193,7 @@ func TestClient_GetChannelID(t *testing.T) {
 
 		id, err := client.GetChannelID("Nobody")
 
-		if want := "user Nobody not found"; errorText(err) != want {
+		if want := "user not found: channel not found"; errorText(err) != want {
 			t.Errorf("GetChannelID error = %v, want %s", err, want)
 		}
 		if id != "" {
@@ -207,7 +207,7 @@ func TestClient_GetChannelID(t *testing.T) {
 
 		_, err := client.GetChannelID("streamer")
 
-		if want := "user streamer not found"; errorText(err) != want {
+		if want := "user not found: channel not found"; errorText(err) != want {
 			t.Errorf("GetChannelID error = %v, want %s", err, want)
 		}
 	})
@@ -222,6 +222,28 @@ func TestClient_GetChannelID(t *testing.T) {
 			t.Errorf("GetChannelID error = %v, want %s", err, want)
 		}
 	})
+}
+
+func TestClient_GetChannelID_unknownOrUnavailable(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		answer   string
+		notFound bool
+	}{
+		{"a login nobody has", `{"data":{"user":null}}`, true},
+		{"Twitch failing to look it up", `{"errors":[{"message":"service timeout"}],"data":{"user":null}}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, fake := setup(t)
+			fake.twitch.answer("GetIDFromLogin", `{"login":"streamer"}`, ok(tc.answer))
+
+			_, err := client.GetChannelID("streamer")
+
+			if err == nil || errors.Is(err, ErrChannelNotFound) != tc.notFound {
+				t.Errorf("GetChannelID error = %v, want ErrChannelNotFound: %t", err, tc.notFound)
+			}
+		})
+	}
 }
 
 func TestClient_GetFollowers(t *testing.T) {
@@ -248,8 +270,8 @@ func TestClient_GetFollowers(t *testing.T) {
 
 		follows, err := client.GetFollowers(50, domain.FollowersOrderDESC)
 
-		if err != nil {
-			t.Fatalf("GetFollowers error = %v, want none", err)
+		if want := "Twitch's answer has no list of followed channels"; errorText(err) != want {
+			t.Errorf("GetFollowers error = %v, want %s", err, want)
 		}
 		if follows != nil {
 			t.Errorf("GetFollowers = %q, want none", follows)
@@ -305,8 +327,8 @@ func TestClient_GetFollowers(t *testing.T) {
 
 		follows, err := client.GetFollowers(50, domain.FollowersOrderDESC)
 
-		if err != nil {
-			t.Fatalf("GetFollowers error = %v, want none", err)
+		if want := "Twitch's answer has no list of followed channels"; errorText(err) != want {
+			t.Errorf("GetFollowers error = %v, want %s", err, want)
 		}
 		if follows != nil {
 			t.Errorf("GetFollowers = %q, want none", follows)

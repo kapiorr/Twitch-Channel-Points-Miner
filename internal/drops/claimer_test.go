@@ -327,3 +327,36 @@ func TestClaimer_Claim_readyButNotReceived(t *testing.T) {
 		Text:  "Drop Token (Summer) is ready but not received: connect your Tanks account at twitch.tv/drops/inventory",
 	}})
 }
+
+func TestClaimer_Claim_partFailed(t *testing.T) {
+	t.Run("one claim worked and another failed", func(t *testing.T) {
+		claimer, inventory, logger := setup(false)
+		inventory.Claimed = []twitch.ClaimedDrop{tokenDrop}
+		inventory.Statuses = []twitch.DropStatus{tokenStatus}
+		inventory.Err = errors.New("503")
+
+		claimer.Claim("drop claim failed")
+
+		checkEntries(t, logger, []logEntry{
+			{Text: "drop claim failed: 503"},
+			{Emoji: ":package:", Event: "DROP_CLAIM", Text: tokenClaimLine},
+		})
+	})
+
+	t.Run("an unconnected game is not reported again after an outage", func(t *testing.T) {
+		claimer, inventory, logger := setup(false)
+		inventory.Statuses = []twitch.DropStatus{{GameName: "Tanks", AccountNotConnected: true}}
+		claimer.Claim("drop claim failed")
+		reported := len(logger.Entries)
+		statuses := inventory.Statuses
+		inventory.Statuses, inventory.Err = nil, errors.New("503")
+		claimer.Claim("drop claim failed")
+		inventory.Statuses, inventory.Err = statuses, nil
+
+		claimer.Claim("drop claim failed")
+
+		if got, want := logger.Entries[reported:], []logEntry{{Text: "drop claim failed: 503"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("logged %+v after the first report, want %+v", got, want)
+		}
+	})
+}

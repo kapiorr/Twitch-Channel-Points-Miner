@@ -159,3 +159,33 @@ func TestClient_Start(t *testing.T) {
 		}
 	})
 }
+
+func TestClient_Follow(t *testing.T) {
+	received := make(chan sent, 8)
+	endpoint := fakePubSub(t, func(conn *websocket.Conn) { forward(conn, received) })
+	h := setup(world{endpoint: endpoint, streamers: []*domain.Streamer{{Username: "alice", ChannelID: "1"}}})
+	stop := make(chan struct{})
+	h.client.Start(stop)
+	within(t, received)
+	within(t, received)
+
+	h.client.Follow([]*domain.Streamer{{Username: "bob", ChannelID: "2"}})
+
+	want := sent{"type": "LISTEN", "data": sent{"topics": []interface{}{"video-playback-by-id.2"}}}
+	if got := withoutNonce(t, within(t, received)); !reflect.DeepEqual(got, want) {
+		t.Errorf("sent %v, want only the new streamer's topic: %v", got, want)
+	}
+	if err := h.receive(t, "video-playback-by-id.2", `{"type":"stream-down"}`); err != nil {
+		t.Fatal(err)
+	}
+	if want := []presence{{"bob", false, "stream-down"}}; !reflect.DeepEqual(h.presence, want) {
+		t.Errorf("presence = %+v, want %+v", h.presence, want)
+	}
+	close(stop)
+	h.client.Finish(5 * time.Second)
+	select {
+	case extra := <-received:
+		t.Errorf("sent %v as well, want nothing twice", extra)
+	default:
+	}
+}

@@ -12,11 +12,22 @@ import (
 func (m *Miner) handlePointsUpdate(streamer *domain.Streamer, previous int, reason string) {
 	if !streamer.PointsInit {
 		streamer.PointsInit = true
+		m.startCountingFrom(streamer)
 		m.analyticsRecordPoint(streamer, 0, "")
 		return
 	}
-	delta := streamer.ChannelPoints - previous
+	delta := streamer.Points() - previous
 	m.logPointsDelta(streamer, delta, reason)
+}
+
+// startCountingFrom makes the balance, now that it is known, the one the
+// session's gain is counted from.
+func (m *Miner) startCountingFrom(streamer *domain.Streamer) {
+	m.initialPointsMu.Lock()
+	defer m.initialPointsMu.Unlock()
+	if m.initialPoints != nil {
+		m.initialPoints[streamerKey(streamer)] = streamer.Points()
+	}
 }
 
 func (m *Miner) logPointsDelta(streamer *domain.Streamer, delta int, reason string) {
@@ -48,19 +59,18 @@ func (m *Miner) logPointsDelta(streamer *domain.Streamer, delta int, reason stri
 }
 
 func (m *Miner) handlePubSubGain(streamer *domain.Streamer, earned int, reason string, balance int) {
-	prev := streamer.ChannelPoints
 	prevWatchStreakMissing := true
 	if streamer != nil && streamer.Stream != nil {
 		prevWatchStreakMissing = streamer.Stream.WatchStreakMissing
 	}
 
-	streamer.ChannelPoints = balanceAfterGain(prev, earned, balance)
+	before, after := streamer.ChangePoints(func(points int) int { return balanceAfterGain(points, earned, balance) })
 	if !streamer.PointsInit {
 		streamer.PointsInit = true
 	}
 	delta := earned
 	if delta == 0 {
-		delta = streamer.ChannelPoints - prev
+		delta = after - before
 	}
 	m.logPointsDelta(streamer, delta, reason)
 	m.updateHistory(streamer, reason, earned)
@@ -105,12 +115,12 @@ func (m *Miner) updateHistory(streamer *domain.Streamer, reason string, amount i
 	m.syncActiveStreakWatch(streamer, m.now())
 }
 
-func (m *Miner) contextRefresher(streamers []*domain.Streamer, stop <-chan struct{}) {
+func (m *Miner) contextRefresher(streamers func() []*domain.Streamer, stop <-chan struct{}) {
 	ticks := m.human.Every(20*time.Minute, periodSpread, stop)
 	for {
 		select {
 		case <-ticks:
-			m.refreshContexts(streamers)
+			m.refreshContexts(streamers())
 		case <-stop:
 			return
 		}
@@ -120,8 +130,11 @@ func (m *Miner) contextRefresher(streamers []*domain.Streamer, stop <-chan struc
 // refreshContexts reloads every streamer's balance, a few at a time.
 func (m *Miner) refreshContexts(streamers []*domain.Streamer) {
 	forEachIndex(len(streamers), streamerConcurrency, func(i int) {
+		if m.stopped() {
+			return
+		}
 		s := streamers[i]
-		prev := s.ChannelPoints
+		prev := s.Points()
 		if _, err := m.loadChannelPointsContextWithIdentityRepair(s); err != nil {
 			m.logger.Printf("refresh %s: %v", m.styledStreamerName(s), err)
 		} else {

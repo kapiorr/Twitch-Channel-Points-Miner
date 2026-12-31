@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
+	"github.com/kWAYTV/twitch-points-miner/internal/privacy"
 )
 
 const (
@@ -165,6 +166,17 @@ func TestClient_ContributeToCommunityGoals(t *testing.T) {
 		}
 	})
 
+	t.Run("a contribution Twitch refuses, logs anonymised", func(t *testing.T) {
+		client, fake := setupWith(t, privacy.New(true))
+		fake.twitch.answer("ContributeCommunityPointsCommunityGoal", "", ok(`{"data":{"contributeCommunityPointsCommunityGoal":{"error":"GOAL_ENDED"}}}`))
+
+		err := client.ContributeToCommunityGoal(newGoalStreamer(), "goal-1", "New chair", 100)
+
+		if want := "unable to contribute: GOAL_ENDED"; errorText(err) != want {
+			t.Errorf("ContributeToCommunityGoal error = %v, want %s", err, want)
+		}
+	})
+
 	t.Run("a contribution Twitch refuses", func(t *testing.T) {
 		client, fake := setup(t)
 		fake.twitch.answer("UserPointsContribution", pointsVariables, ok(contributionsOf100))
@@ -301,29 +313,53 @@ func TestClient_ContributeToCommunityGoal(t *testing.T) {
 	})
 }
 
-func TestHasActiveCommunityGoal(t *testing.T) {
-	tests := []struct {
+func TestClient_ContributeToCommunityGoals_eachGoal(t *testing.T) {
+	const twoGoals = `{"data":{"user":{"channel":{"self":{"communityPoints":{"goalContributions":[{"goal":{"id":"goal-2"},"userPointsContributedThisStream":0},{"goal":{"id":"goal-1"},"userPointsContributedThisStream":100}]}}}}}}`
+
+	for _, tc := range []struct {
 		name  string
-		goals map[string]*domain.CommunityGoal
-		want  bool
+		other domain.CommunityGoal
 	}{
-		{"a started goal in stock", map[string]*domain.CommunityGoal{"goal-1": {Status: "STARTED", IsInStock: true}}, true},
-		{"a started goal out of stock", map[string]*domain.CommunityGoal{"goal-1": {Status: "STARTED", IsInStock: false}}, false},
-		{"an ended goal in stock", map[string]*domain.CommunityGoal{"goal-1": {Status: "ENDED", IsInStock: true}}, false},
-		{"a goal started in lower case", map[string]*domain.CommunityGoal{"goal-1": {Status: "started", IsInStock: true}}, false},
-		{
-			"an ended goal and a started one",
-			map[string]*domain.CommunityGoal{"goal-1": {Status: "ENDED", IsInStock: true}, "goal-2": {Status: "STARTED", IsInStock: true}},
-			true,
-		},
-		{"a nil goal", map[string]*domain.CommunityGoal{"goal-1": nil}, false},
-		{"no goals", map[string]*domain.CommunityGoal{}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := hasActiveCommunityGoal(tt.goals); got != tt.want {
-				t.Errorf("hasActiveCommunityGoal(%v) = %t, want %t", tt.goals, got, tt.want)
+		{"another goal that has ended", domain.CommunityGoal{ID: "goal-2", IsInStock: true, AmountNeeded: 1000, PerStreamUserMaximumContribution: 500, Status: "ENDED"}},
+		{"another goal out of stock", domain.CommunityGoal{ID: "goal-2", AmountNeeded: 1000, PerStreamUserMaximumContribution: 500, Status: "STARTED"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, fake := setup(t)
+			fake.twitch.answer("UserPointsContribution", pointsVariables, ok(twoGoals))
+			fake.twitch.answer("ContributeCommunityPointsCommunityGoal", "", ok(contributionTaken))
+			streamer := newGoalStreamer()
+			streamer.CommunityGoals["goal-2"] = &tc.other
+
+			client.ContributeToCommunityGoals(streamer)
+
+			if got := fake.twitch.sent("ContributeCommunityPointsCommunityGoal"); !matchAll(got, contributionOf("250")) {
+				t.Errorf("contributions sent = %v, want one matching %v", got, contributionOf("250"))
 			}
 		})
 	}
+}
+
+func TestClient_ContributeToCommunityGoals_failures(t *testing.T) {
+	t.Run("a refused contribution", func(t *testing.T) {
+		client, fake := setup(t)
+		fake.twitch.answer("UserPointsContribution", pointsVariables, ok(contributionsOf100))
+		fake.twitch.answer("ContributeCommunityPointsCommunityGoal", "", ok(`{"data":{"contributeCommunityPointsCommunityGoal":{"error":"GOAL_ENDED"}}}`))
+
+		client.ContributeToCommunityGoals(newGoalStreamer())
+
+		if want := []string{"error: community goal Streamer: unable to contribute to New chair: GOAL_ENDED"}; !equal(fake.logger.Lines, want) {
+			t.Errorf("logged %q, want %q", fake.logger.Lines, want)
+		}
+	})
+
+	t.Run("twitch down", func(t *testing.T) {
+		client, fake := setup(t)
+		fake.twitch.answer("UserPointsContribution", pointsVariables, down("connection refused"))
+
+		client.ContributeToCommunityGoals(newGoalStreamer())
+
+		if want := []string{`error: community goal Streamer: Post "https://gql.twitch.tv/gql": connection refused`}; !equal(fake.logger.Lines, want) {
+			t.Errorf("logged %q, want %q", fake.logger.Lines, want)
+		}
+	})
 }

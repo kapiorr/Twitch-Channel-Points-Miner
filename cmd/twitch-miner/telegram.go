@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/kWAYTV/twitch-points-miner/internal/events"
-	"github.com/kWAYTV/twitch-points-miner/internal/logging"
 	"github.com/kWAYTV/twitch-points-miner/internal/notify"
 )
 
@@ -61,14 +59,10 @@ func (c telegramConfig) settings() notify.TelegramSettings {
 }
 
 // startTelegram sends logged events to Telegram when a chat and token are configured.
-func startTelegram(cfg telegramConfig) {
+func startTelegram(cfg telegramConfig) *notify.Queue {
 	notifier := notify.NewTelegramNotifier(cfg.settings())
 	if notifier == nil {
-		// A reloaded config may have turned it off.
-		logging.Subscribe("telegram", nil)
-		return
+		return nil
 	}
-	logging.Subscribe("telegram", func(event events.Event, message notify.Message) {
-		notifier.Send(message, event)
-	})
+	return startNotifying("telegram", notifier)
 }

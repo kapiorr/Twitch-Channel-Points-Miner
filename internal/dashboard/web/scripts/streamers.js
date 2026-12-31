@@ -31,7 +31,8 @@ function renderSide() {
     text(r.val, gain ? signed(s.session_gain) : fmt(s.points));
     r.val.className = 'val num ' + (gain ? cls(s.session_gain) : '');
     r.btn.classList.toggle('on', s.online);
-    r.btn.title = s.online ? 'Online' : 'Offline';
+    r.btn.classList.toggle('watched', s.watching);
+    r.btn.title = presence(s);
     r.btn.setAttribute('aria-current', s.name === state.sel);
     return r.li;
   });

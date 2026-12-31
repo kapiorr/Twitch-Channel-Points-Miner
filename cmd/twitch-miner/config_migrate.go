@@ -1,6 +1,10 @@
 package main
 
-import "github.com/kWAYTV/twitch-points-miner/internal/domain"
+import (
+	"fmt"
+
+	"github.com/kWAYTV/twitch-points-miner/internal/domain"
+)
 
 // Keys whose behaviour is now fixed. They are dropped from the file.
 var removedSettings = []string{
@@ -54,7 +58,7 @@ func migrateSettings(settings map[string]interface{}) bool {
 	changed = liftAnonymizeLogs(settings) || changed
 	changed = mergeDebugDeep(settings) || changed
 	if changed {
-		moveOffOldBetTiming(group(settings, "bet"))
+		moveOffOldBetTiming(group(settings, "bet"), group(settings, "streamer_overrides"))
 		moveOffOldBetStrategy(group(settings, "bet"))
 	}
 	return changed
@@ -64,13 +68,43 @@ func migrateSettings(settings map[string]interface{}) bool {
 // bet timing when it still has the old default, six seconds before the end,
 // which lost the bet whenever a channel closed betting early. It runs only
 // while such a file is converted, so the old timing can still be chosen by
-// writing it in a current file.
-func moveOffOldBetTiming(bet map[string]interface{}) {
+// writing it in a current file. A streamer who set only one half of the timing
+// keeps the other half it had until now.
+func moveOffOldBetTiming(bet, overrides map[string]interface{}) {
 	if bet == nil || bet["delay_mode"] != "FROM_END" || bet["delay"] != 6.0 {
 		return
 	}
+	for _, override := range overrides {
+		streamer, _ := override.(map[string]interface{})
+		own := group(streamer, "bet")
+		delay, mode := own["delay"], own["delay_mode"]
+		switch {
+		case delay != nil && (mode == nil || mode == ""):
+			own["delay_mode"] = bet["delay_mode"]
+		case delay == nil && mode != nil && mode != "" && settingName(fmt.Sprint(mode)) != string(domain.DelayModePercentage):
+			own["delay"] = bet["delay"]
+		}
+	}
 	bet["delay_mode"] = string(domain.DefaultBetDelayMode)
 	bet["delay"] = domain.DefaultBetDelay
+}
+
+// restoreDelayModes gives a streamer's delay in seconds the mode it was meant
+// for. Version 1.18 moved bet to a share of the window without looking at the
+// streamers, whose own delay of, say, 10 seconds then meant ten windows.
+func restoreDelayModes(settings map[string]interface{}) {
+	mode, _ := group(settings, "bet")["delay_mode"].(string)
+	if mode = settingName(mode); mode != "" && mode != string(domain.DelayModePercentage) {
+		return
+	}
+	for _, override := range group(settings, "streamer_overrides") {
+		streamer, _ := override.(map[string]interface{})
+		own := group(streamer, "bet")
+		delay, _ := own["delay"].(float64)
+		if ownMode := own["delay_mode"]; delay > 1 && (ownMode == nil || ownMode == "") {
+			own["delay_mode"] = string(domain.DelayModeFromEnd)
+		}
+	}
 }
 
 // moveOffOldBetStrategy gives a file from an older version the current

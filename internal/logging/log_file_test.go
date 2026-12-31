@@ -3,6 +3,9 @@ package logging
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -72,8 +75,8 @@ func TestDualWriter_Write(t *testing.T) {
 		if got, want := (written{n, errText(err)}), (written{0, "disk full"}); got != want {
 			t.Errorf("Write = %+v, want %+v", got, want)
 		}
-		if got := file.String(); got != "" {
-			t.Errorf("file holds %q, want nothing", got)
+		if got, want := file.String(), "hello\n"; got != want {
+			t.Errorf("file holds %q, want %q", got, want)
 		}
 	})
 
@@ -141,5 +144,20 @@ func TestSanitizeFilename(t *testing.T) {
 				t.Errorf("SanitizeFilename(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestNewLogger_logFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file modes")
+	}
+	_, _, dir := setupSaving(t, LoggerSettings{Save: true}, "tester")
+
+	info, err := os.Stat(filepath.Join(dir, "log", "tester.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("log file mode = %o, want 600", got)
 	}
 }

@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"regexp"
@@ -14,17 +15,17 @@ type dualWriter struct {
 	file    io.Writer
 }
 
+// Write writes to both even when one fails, and returns the first failure.
 func (w dualWriter) Write(p []byte) (int, error) {
+	var consoleErr, fileErr error
 	if w.console != nil {
-		if _, err := w.console.Write(p); err != nil {
-			return 0, err
-		}
+		_, consoleErr = w.console.Write(p)
 	}
 	if w.file != nil {
-		clean := ansiRegexp.ReplaceAll(p, nil)
-		if _, err := w.file.Write(clean); err != nil {
-			return 0, err
-		}
+		_, fileErr = w.file.Write(ansiRegexp.ReplaceAll(p, nil))
+	}
+	if err := cmp.Or(consoleErr, fileErr); err != nil {
+		return 0, err
 	}
 	return len(p), nil
 }

@@ -12,7 +12,9 @@ import (
 	"github.com/kWAYTV/twitch-points-miner/internal/project"
 )
 
-func RunAutoUpdate() (bool, error) {
+// RunAutoUpdate installs a newer release, if there is one, and starts it with
+// this process's arguments in startDir, where this one was started.
+func RunAutoUpdate(startDir string) (bool, error) {
 	exePath, err := os.Executable()
 	if err != nil {
 		return false, fmt.Errorf("locate executable: %w", err)
@@ -25,7 +27,7 @@ func RunAutoUpdate() (bool, error) {
 		goos:        runtime.GOOS,
 		arch:        runtime.GOARCH,
 		logf:        log.Printf,
-		install:     installAndRelaunch,
+		install:     func(exePath, newPath string) (bool, error) { return installAndRelaunch(exePath, newPath, startDir) },
 	}
 	return u.run()
 }
@@ -40,8 +42,8 @@ type updater struct {
 	goos        string
 	arch        string
 	logf        func(format string, args ...interface{})
-	// install swaps the downloaded file in and starts it, and reports whether
-	// the running program should now exit.
+	// install moves the downloaded file into place and starts it, and reports
+	// whether the running program should now exit.
 	install func(exePath, newPath string) (bool, error)
 }
 
@@ -79,10 +81,21 @@ func (u updater) run() (bool, error) {
 	}
 
 	u.logf("auto-update: found newer version %s (asset %s)", release.TagName, asset.Name)
+	checksum, err := publishedChecksum(release.Assets, asset.Name)
+	if err != nil {
+		return false, fmt.Errorf("verify update: %w", err)
+	}
 	tempPath, err := downloadAsset(asset.BrowserDownloadURL, filepath.Dir(u.exePath), u.logf)
 	if err != nil {
 		return false, fmt.Errorf("download update: %w", err)
 	}
 
+	// Once installed the file is no longer there under this name.
+	defer os.Remove(tempPath)
+	if err := verifyChecksum(tempPath, checksum); err != nil {
+		return false, fmt.Errorf("verify update: %w", err)
+	}
+
+	u.logf("auto-update: installing %s and restarting", release.TagName)
 	return u.install(u.exePath, tempPath)
 }

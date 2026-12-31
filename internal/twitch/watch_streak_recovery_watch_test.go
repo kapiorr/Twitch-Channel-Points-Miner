@@ -73,7 +73,7 @@ func TestClient_RecoverStreak_Watch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RecoverStreak error = %v, want none", err)
 		}
-		if want := []string{"emoji :ambulance: streak recovery Streamer1: watching clip clip-slug from " + clipMadeAt}; !equal(fake.logger.Lines, want) {
+		if want := []string{"emoji :ambulance: streak recovery Streamer1: watching clip [hidden] from " + clipMadeAt}; !equal(fake.logger.Lines, want) {
 			t.Errorf("logged %q, want %q", fake.logger.Lines, want)
 		}
 	})
@@ -101,7 +101,7 @@ func TestClient_RecoverStreak_Watch(t *testing.T) {
 
 		saved, err := client.RecoverStreak(newStreamer())
 
-		if want := "video-play post failed for channel 123456: minute watched failed: 500 nope"; errorText(err) != want {
+		if want := "video-play post failed: minute watched failed: 500 nope"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 		if saved {
@@ -120,7 +120,7 @@ func TestClient_RecoverStreak_Watch(t *testing.T) {
 
 		saved, err := client.RecoverStreak(newStreamer())
 
-		if want := "n_second_play post failed for channel 123456: minute watched failed: 500 nope"; errorText(err) != want {
+		if want := "n_second_play post failed: minute watched failed: 500 nope"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 		if saved {
@@ -135,7 +135,7 @@ func TestClient_RecoverStreak_Watch(t *testing.T) {
 
 		saved, err := client.RecoverStreak(newStreamer())
 
-		if want := `RewardList lookup failed for channel 123456: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
+		if want := `RewardList lookup failed: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 		if saved {
@@ -208,7 +208,7 @@ func TestClient_RecoverStreak_Watch(t *testing.T) {
 
 		saved, err := client.RecoverStreak(newStreamer())
 
-		if want := "minute-watched post failed for channel 123456: minute watched failed: 500 nope"; errorText(err) != want {
+		if want := "minute-watched post failed: minute watched failed: 500 nope"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 		if saved {
@@ -223,7 +223,7 @@ func TestClient_RecoverStreak_Watch(t *testing.T) {
 
 		saved, err := client.RecoverStreak(newStreamer())
 
-		if want := `RewardList lookup failed for channel 123456: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
+		if want := `RewardList lookup failed: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 		if saved {

@@ -1,7 +1,6 @@
 package dashboard
 
 import (
-	"bufio"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -151,8 +150,8 @@ func TestStore_Points(t *testing.T) {
 
 		points, _, err := store.Points("alice", 0)
 
-		if !errors.Is(err, bufio.ErrTooLong) {
-			t.Errorf("Points error = %v, want %v", err, bufio.ErrTooLong)
+		if err != nil {
+			t.Errorf("Points error = %v, want none", err)
 		}
 		if want := []Point{first}; !reflect.DeepEqual(points, want) {
 			t.Errorf("points = %+v, want %+v", points, want)

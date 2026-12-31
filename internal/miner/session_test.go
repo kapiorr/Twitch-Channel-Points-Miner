@@ -162,3 +162,27 @@ func TestMiner_logSessionEnd(t *testing.T) {
 		}
 	})
 }
+
+func TestMiner_logSessionEnd_whileGainsArrive(t *testing.T) {
+	h := setup(t, Options{})
+	alice := &domain.Streamer{Username: "alice", ChannelID: "1", ChannelPoints: 5}
+	h.miner.updateHistory(alice, "CLAIM", 1)
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				h.miner.updateHistory(alice, "WATCH", 1)
+			}
+		}
+	}()
+
+	for i := 0; i < 50; i++ {
+		h.miner.logSessionEnd("session-1", []*domain.Streamer{alice}, time.Second)
+	}
+	close(stop)
+	<-stopped
+}

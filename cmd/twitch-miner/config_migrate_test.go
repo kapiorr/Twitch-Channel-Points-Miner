@@ -125,6 +125,27 @@ func TestMigrateSettings(t *testing.T) {
 			wantChanged: true,
 		},
 		{
+			name: "an older file with the old default bet timing, half of it set for a streamer",
+			settings: map[string]interface{}{
+				"password": "",
+				"bet":      map[string]interface{}{"delay_mode": "FROM_END", "delay": 6.0},
+				"streamer_overrides": map[string]interface{}{
+					"alice": map[string]interface{}{"bet": map[string]interface{}{"delay": 10.0}},
+					"bob":   map[string]interface{}{"bet": map[string]interface{}{"delay_mode": "FROM_START"}},
+					"carol": map[string]interface{}{"bet": map[string]interface{}{"percentage": 1.0}},
+				},
+			},
+			want: map[string]interface{}{
+				"bet": map[string]interface{}{"delay_mode": "PERCENTAGE", "delay": 0.75},
+				"streamer_overrides": map[string]interface{}{
+					"alice": map[string]interface{}{"bet": map[string]interface{}{"delay_mode": "FROM_END", "delay": 10.0}},
+					"bob":   map[string]interface{}{"bet": map[string]interface{}{"delay_mode": "FROM_START", "delay": 6.0}},
+					"carol": map[string]interface{}{"bet": map[string]interface{}{"percentage": 1.0}},
+				},
+			},
+			wantChanged: true,
+		},
+		{
 			name:        "an older file with the old default strategy",
 			settings:    map[string]interface{}{"password": "", "bet": map[string]interface{}{"strategy": "SMART"}},
 			want:        map[string]interface{}{"bet": map[string]interface{}{"strategy": "KELLY"}},

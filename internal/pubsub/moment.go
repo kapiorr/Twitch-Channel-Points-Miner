@@ -6,7 +6,7 @@ import (
 
 func (p *Client) processMomentMessage(topic string, payload map[string]interface{}) error {
 	channelID := topicChannelID(topic, momentsChannelTopic)
-	streamer := p.streamerMap[channelID]
+	streamer := p.streamer(channelID)
 	if streamer == nil || !streamer.Settings.ClaimMoments {
 		return nil
 	}

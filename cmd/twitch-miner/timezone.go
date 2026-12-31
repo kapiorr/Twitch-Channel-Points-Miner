@@ -38,6 +38,10 @@ func applyTimezoneOverride(raw *string, logger *logging.Logger) {
 		logger.Errorf("%sTimezone override ignored; falling back to system time: %v%s", ansi.ColorRed, err, ansi.ColorReset)
 		return
 	}
+	if zoneBeforeOverride != nil && time.Local.String() == loc.String() {
+		// Already in place: whatever else reads the time zone is left alone.
+		return
+	}
 	if zoneBeforeOverride == nil {
 		zoneBeforeOverride = time.Local
 	}

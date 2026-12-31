@@ -49,7 +49,8 @@ func recordMinuteWatchSuccess(streamer *domain.Streamer) {
 	streamer.WatchBackoffUntil = time.Time{}
 }
 
-func (m *Miner) minuteWatcher(streamers []*domain.Streamer, stop <-chan struct{}) {
+func (m *Miner) minuteWatcher(streamers func() []*domain.Streamer, stop <-chan struct{}) {
+	defer recordWatching(nil)
 	for {
 		select {
 		case <-stop:
@@ -58,7 +59,8 @@ func (m *Miner) minuteWatcher(streamers []*domain.Streamer, stop <-chan struct{}
 		}
 
 		m.beat()
-		watchList := m.pickStreamersToWatch(streamers)
+		watchList := m.pickStreamersToWatch(streamers())
+		recordWatching(watchList)
 		if len(watchList) == 0 {
 			if stoppable.Wait(20*time.Second, stop) {
 				return

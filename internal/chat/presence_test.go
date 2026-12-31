@@ -216,21 +216,30 @@ func TestPresence_LeaveAll(t *testing.T) {
 		})
 	})
 
-	t.Run("a chat opened again afterwards", func(t *testing.T) {
+	t.Run("chats still connecting", func(t *testing.T) {
 		presence, irc, logger := setupPresence("token")
-		streamer := streamerIn(domain.IRCModeOnline)
-		joined(t, presence, irc, streamer)
+		irc.hang = true
+		presence.Update(&domain.Streamer{Username: "Streamer"}, true)
+		presence.Update(&domain.Streamer{Username: "Other"}, true)
+		<-irc.dialling
+		<-irc.dialling
+
 		presence.LeaveAll()
 
-		presence.Update(streamer, true)
+		checkEntries(t, logger, []logEntry{
+			joinedEntry,
+			{Level: "info", Emoji: ":speech_balloon:", Text: "Join IRC Chat: Other"},
+		})
+	})
 
-		got := irc.Accept(t).Lines(t, 3)
+	t.Run("an online message that comes afterwards", func(t *testing.T) {
+		presence, irc, logger := setupPresence("token")
 		presence.LeaveAll()
-		want := []string{"PASS oauth:token", "NICK miner", "JOIN #streamer"}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("client sent %q, want %q", got, want)
-		}
-		checkEntries(t, logger, []logEntry{joinedEntry, joinedEntry})
+
+		presence.Update(streamerIn(domain.IRCModeOnline), true)
+
+		checkEntries(t, logger, nil)
+		checkNoConnections(t, irc)
 	})
 
 	t.Run("no open chats", func(t *testing.T) {

@@ -3,6 +3,7 @@ package miner
 import (
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -329,10 +330,24 @@ func TestMiner_minuteWatcher(t *testing.T) {
 		stop := make(chan struct{})
 		close(stop)
 
-		h.miner.minuteWatcher([]*domain.Streamer{alice}, stop)
+		h.miner.minuteWatcher(mining(alice), stop)
 
 		if h.twitch.MinutesWatched != nil {
 			t.Errorf("minutes watched = %q, want none", h.twitch.MinutesWatched)
+		}
+	})
+
+	t.Run("the dashboard hears who is watched, and when that ends", func(t *testing.T) {
+		h := setup(t, Options{})
+		sink := installAnalyticsSink(t)
+		alice := h.live("alice", "1", "Poker")
+		stop := make(chan struct{})
+		sink.OnWatching = sync.OnceFunc(func() { close(stop) })
+
+		h.miner.minuteWatcher(mining(alice), stop)
+
+		if want := [][]string{{"alice"}, nil}; !reflect.DeepEqual(sink.Watching, want) {
+			t.Errorf("watching = %q, want %q", sink.Watching, want)
 		}
 	})
 }

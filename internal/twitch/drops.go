@@ -47,13 +47,6 @@ const (
 	dropAlreadyClaimed = "DROP_INSTANCE_ALREADY_CLAIMED"
 )
 
-// ClaimDrop claims a single drop instance, and reports whether the account
-// has it afterwards.
-func (t *Client) ClaimDrop(dropInstanceID string) (bool, error) {
-	answer, err := t.claimDrop(dropInstanceID)
-	return answer.settled() && answer.accountConnected, err
-}
-
 // dropClaimAnswer is what Twitch said to a claim.
 type dropClaimAnswer struct {
 	status string
@@ -82,9 +75,9 @@ func (t *Client) claimDrop(dropInstanceID string) (dropClaimAnswer, error) {
 
 func (t *Client) ClaimAllDropsFromInventoryWithStatuses() ([]ClaimedDrop, []DropStatus, error) {
 	var claimedDrops []ClaimedDrop
-	inv := t.inventory()
-	if inv == nil {
-		return claimedDrops, nil, nil
+	inv, err := t.inventory()
+	if err != nil || inv == nil {
+		return nil, nil, err
 	}
 	statuses := dropStatusesFromInventory(inv)
 	t.dropClaims.rememberUnconnected(statuses)
@@ -117,7 +110,9 @@ func (t *Client) ClaimAllDropsFromInventoryWithStatuses() ([]ClaimedDrop, []Drop
 				RequiredValue:       status.RequiredValue,
 				AccountNotConnected: !answer.accountConnected,
 			})
-			t.pause(time.Duration(random.Int(5, 10)) * time.Second)
+			if t.pause(time.Duration(random.Int(5, 10))*time.Second) != nil {
+				break
+			}
 		}
 	}
 	return claimedDrops, statuses, claimErr
@@ -145,11 +140,12 @@ func (t *Client) CampaignIDsForStreamer(streamer *domain.Streamer) ([]string, er
 	return res, nil
 }
 
-func (t *Client) inventory() map[string]interface{} {
+// inventory is the account's drops, or nil when it has none.
+func (t *Client) inventory() (map[string]interface{}, error) {
 	resp, err := t.PostGQL(twitchapi.GQLOperations.Inventory)
-	if err != nil || resp == nil {
-		return nil
+	if err != nil {
+		return nil, err
 	}
 	inv, _ := jsonvalue.At(resp, "data.currentUser.inventory").(map[string]interface{})
-	return inv
+	return inv, nil
 }

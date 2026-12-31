@@ -46,7 +46,7 @@ func (t *Client) RecoverStreak(streamer *domain.Streamer) (bool, error) {
 	}
 	milestone := outerMilestone(before)
 	if milestone == nil || milestone.MissedStreams == nil {
-		return false, fmt.Errorf("RewardList response does not have missedStreams for channel %s", streamer.ChannelID)
+		return false, fmt.Errorf("RewardList response does not have missedStreams")
 	}
 	for _, stream := range milestone.MissedStreams {
 		for _, id := range stream.BroadcastIdentifiers {
@@ -63,7 +63,9 @@ func (t *Client) RecoverStreak(streamer *domain.Streamer) (bool, error) {
 			return saved, err
 		}
 	}
-	r.waitForExpiryRefresh()
+	if err := r.waitForExpiryRefresh(); err != nil {
+		return false, err
+	}
 
 	after, err := r.loadRewardList()
 	if err != nil {
@@ -80,10 +82,10 @@ func (t *Client) RecoverStreak(streamer *domain.Streamer) (bool, error) {
 func (r *streakRecovery) loadRewardList() (*gqlRewardListResponse, error) {
 	var resp gqlRewardListResponse
 	if err := r.client.PostGQLDecode(r.rewardList, &resp); err != nil {
-		return nil, fmt.Errorf("RewardList lookup failed for channel %s: %v", r.streamer.ChannelID, err)
+		return nil, fmt.Errorf("RewardList lookup failed: %v", err)
 	}
 	if resp.Data.Channel == nil || resp.Data.Channel.Self == nil {
-		return nil, fmt.Errorf("RewardList response does not have data.channel.self for channel %s", r.streamer.ChannelID)
+		return nil, fmt.Errorf("RewardList response does not have data.channel.self")
 	}
 	return &resp, nil
 }
@@ -110,10 +112,11 @@ func (r *streakRecovery) checkSettled() (saved, settled bool, err error) {
 
 // waitForExpiryRefresh gives Twitch a moment to refresh the streak expiry after
 // clips were watched and no vod was.
-func (r *streakRecovery) waitForExpiryRefresh() {
+func (r *streakRecovery) waitForExpiryRefresh() error {
 	if wait := expiryRefreshWait(r.clips, r.vods); wait > 0 {
-		r.client.pause(wait)
+		return r.client.pause(wait)
 	}
+	return nil
 }
 
 // expiryRefreshWait is how long to wait before the last streak check: nothing

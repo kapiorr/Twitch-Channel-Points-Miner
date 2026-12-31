@@ -97,12 +97,12 @@ func (a *Anonymizer) PseudoChannelPoints(streamer *domain.Streamer) int {
 		return 0
 	}
 	if !a.Enabled() {
-		return streamer.ChannelPoints
+		return streamer.Points()
 	}
 
 	key := streamerKey(streamer)
 	if key == "" {
-		return streamer.ChannelPoints
+		return streamer.Points()
 	}
 
 	a.mu.Lock()
@@ -116,13 +116,13 @@ func (a *Anonymizer) PseudoChannelPoints(streamer *domain.Streamer) int {
 
 	if !state.initialized {
 		state.pseudo = a.initialPoints()
-		state.lastReal = streamer.ChannelPoints
+		state.lastReal = streamer.Points()
 		state.initialized = true
 		return state.pseudo
 	}
 
-	delta := streamer.ChannelPoints - state.lastReal
-	state.pseudo += delta
-	state.lastReal = streamer.ChannelPoints
+	points := streamer.Points()
+	state.pseudo += points - state.lastReal
+	state.lastReal = points
 	return state.pseudo
 }

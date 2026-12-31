@@ -12,12 +12,16 @@ func (t *Client) SendMinuteWatched(streamer *domain.Streamer) error {
 			return err
 		}
 	}
-	streamer.Stream.UpdateMinuteWatched()
-	err := t.sendSpadePayload(streamer.Stream.SpadeURL, streamer.Username, streamer.Stream.Payload)
-	if err == nil {
-		streamer.Stream.UpdateMinuteWatched()
+	if err := t.sendSpadePayload(streamer.Stream.SpadeURL, streamer.Username, streamer.Stream.Payload); err != nil {
+		if streamer.WatchFailureCount > 0 {
+			// Failing again: the address may have changed, so the next report
+			// asks for it anew.
+			streamer.Stream.SpadeURL = ""
+		}
+		return err
 	}
-	return err
+	streamer.Stream.UpdateMinuteWatched()
+	return nil
 }
 
 // reportPlaylistCheck logs a failed playlist check. The minute is still

@@ -1,13 +1,11 @@
 package notify
 
 import (
-	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/events"
 )
@@ -32,8 +30,7 @@ type TelegramNotifier struct {
 	chatID              string
 	events              map[events.Event]struct{}
 	disableNotification bool
-	client              *http.Client
-	delivery            deliveryWarning
+	delivery            *delivery
 }
 
 // NewTelegramNotifier returns nil unless both chat_id and token are set.
@@ -52,16 +49,20 @@ func newTelegramNotifier(settings TelegramSettings, apiBase string, logf func(fo
 		chatID:              chatID,
 		events:              selectedEvents(settings.Events),
 		disableNotification: settings.DisableNotification,
-		client:              &http.Client{Timeout: 5 * time.Second},
-		delivery:            deliveryWarning{service: "telegram", logf: logf},
+		delivery:            newDelivery("telegram", telegramFailure, logf),
 	}
 }
 
-// Send posts the message if the event is selected. An empty events
-// list sends every event except the noisy ones (watch ticks, drop progress,
-// bet-filter skips); "*" or "ALL" sends those too. Failures never interrupt the miner.
+// Wants reports whether the event is one to send. An empty events list wants
+// every event except the noisy ones (watch ticks, drop progress, bet-filter
+// skips); "*" or "ALL" wants those too.
+func (t *TelegramNotifier) Wants(event events.Event) bool {
+	return t != nil && wantsEvent(t.events, event)
+}
+
+// Send posts the message if the event is wanted. Failures never interrupt the miner.
 func (t *TelegramNotifier) Send(message Message, event events.Event) {
-	if t == nil || !wantsEvent(t.events, event) {
+	if !t.Wants(event) {
 		return
 	}
 	text := formatTelegram(event, message)
@@ -75,17 +76,14 @@ func (t *TelegramNotifier) Send(message Message, event events.Event) {
 		"disable_notification": []string{strconv.FormatBool(t.disableNotification)},
 		"link_preview_options": []string{telegramNoPreviews},
 	}
-	resp, err := t.client.PostForm(t.endpoint, payload)
-	if err != nil {
-		t.delivery.warn(requestFailed)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusOK {
-		return
-	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-	t.delivery.warn(telegramFailure(resp.Status, body))
+	t.delivery.deliver(func() (*http.Request, error) {
+		req, err := http.NewRequest(http.MethodPost, t.endpoint, strings.NewReader(payload.Encode()))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return req, nil
+	})
 }
 
 // telegramFailure words why Telegram refused a message: the description in its

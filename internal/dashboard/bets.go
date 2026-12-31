@@ -56,7 +56,7 @@ func (s *Store) RecordBet(bet prediction.SettledBet) {
 // Bets loads the bets settled at or after since, oldest first.
 func (s *Store) Bets(since int64) ([]Bet, error) {
 	var bets []Bet
-	err := readLines(filepath.Join(s.dir, betsFile), func(line []byte) {
+	err := linesSince(filepath.Join(s.dir, betsFile), since, func(line []byte) {
 		if bet, ok := parseBet(line); ok && bet.T >= since {
 			bets = append(bets, bet)
 		}

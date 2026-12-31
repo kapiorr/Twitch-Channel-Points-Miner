@@ -93,7 +93,7 @@ In the Docker image it is `/data`.
 ## Updating
 
 - **Docker:** `docker compose pull && docker compose up -d`. `:latest` is the latest release. To choose when you move, use a version tag in `compose.yaml` instead, such as `:1.6.0`, or `:1.6` for the newest fix of 1.6.
-- **A release binary:** with `auto_update` on (the default) it checks at startup, downloads a newer [release](https://github.com/kWAYTV/twitch-points-miner/releases) and restarts into it. Turn it off with `"auto_update": false` or `TCPM_DISABLE_AUTO_UPDATE=1`.
+- **A release binary:** with `auto_update` on (the default) it checks at startup, downloads a newer [release](https://github.com/kWAYTV/twitch-points-miner/releases), checks it against the checksums of the release, and restarts into it. The version before stays next to it with `.old` added to its name: to go back, turn `auto_update` off and rename it. If an update cannot be installed, the miner keeps running as it is. Turn it off with `"auto_update": false` or `TCPM_DISABLE_AUTO_UPDATE=1`.
 - **From source:** `git pull`, then run or build again. A build from source never replaces itself.
 
 The self-updater is always off in the Docker image.

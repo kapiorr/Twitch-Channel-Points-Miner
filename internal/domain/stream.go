@@ -7,19 +7,17 @@ import (
 )
 
 type Stream struct {
-	BroadcastID       string
-	Title             string
-	Game              map[string]interface{}
-	Tags              []map[string]interface{}
-	DropsTags         bool
-	Campaigns         []interface{}
-	CampaignIDs       []string
-	CampaignsResolved bool
-	DropsActive       bool
-	ViewersCount      int
-	SpadeURL          string
-	PlaylistURL       string
-	Payload           []map[string]interface{}
+	BroadcastID  string
+	Title        string
+	Game         map[string]interface{}
+	Tags         []map[string]interface{}
+	DropsTags    bool
+	Campaigns    []interface{}
+	CampaignIDs  []string
+	ViewersCount int
+	SpadeURL     string
+	PlaylistURL  string
+	Payload      []map[string]interface{}
 
 	WatchStreakMissing bool
 	MinuteWatched      float64

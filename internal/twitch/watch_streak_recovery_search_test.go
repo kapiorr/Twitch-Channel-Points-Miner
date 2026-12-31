@@ -136,7 +136,7 @@ func TestClient_RecoverStreak_Search(t *testing.T) {
 
 		_, err := client.RecoverStreak(newStreamer())
 
-		if want := "missing clips data for channel 123456"; errorText(err) != want {
+		if want := "missing clips data"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 	})
@@ -149,7 +149,7 @@ func TestClient_RecoverStreak_Search(t *testing.T) {
 
 		_, err := client.RecoverStreak(newStreamer())
 
-		if want := "missing videos data for channel 123456"; errorText(err) != want {
+		if want := "missing videos data"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 	})

@@ -35,18 +35,23 @@ func (r *streakRecovery) watchClip(node map[string]interface{}) (saved, settled 
 			"properties": eventProps,
 		},
 	}
+	if r.client.anonymizer.Enabled() {
+		slug = "[hidden]"
+	}
 	r.logf("watching clip %s from %s", slug, parseRFC3339Timestamp(createdAt).Local())
 	if err := r.client.sendSpadePayload(spadeTrackURL, r.streamer.Username, payload); err != nil {
-		return false, false, fmt.Errorf("video-play post failed for channel %s: %v", r.streamer.ChannelID, err)
+		return false, false, fmt.Errorf("video-play post failed: %v", err)
 	}
-	r.client.pause(5 * time.Second)
+	if err := r.client.pause(5 * time.Second); err != nil {
+		return false, false, err
+	}
 	eventProps["platform"] = "web"
 	eventProps["seconds_after_play"] = 5
 	eventProps["vod_timestamp"] = 4.9
 	payload[0]["event"] = "n_second_play"
 	payload[0]["properties"] = eventProps
 	if err := r.client.sendSpadePayload(spadeTrackURL, r.streamer.Username, payload); err != nil {
-		return false, false, fmt.Errorf("n_second_play post failed for channel %s: %v", r.streamer.ChannelID, err)
+		return false, false, fmt.Errorf("n_second_play post failed: %v", err)
 	}
 	return r.checkSettled()
 }
@@ -75,14 +80,18 @@ func (r *streakRecovery) watchVOD(node map[string]interface{}) (saved, settled b
 	for minute := range 6 {
 		r.logf("watching vod minute %d from %s", minute, parseRFC3339Timestamp(publishedAt).Local())
 		if err := r.client.sendSpadePayload(spadeTrackURL, r.streamer.Username, payload); err != nil {
-			return false, false, fmt.Errorf("minute-watched post failed for channel %s: %v", r.streamer.ChannelID, err)
+			return false, false, fmt.Errorf("minute-watched post failed: %v", err)
 		}
-		r.client.pause(5 * time.Second)
+		if err := r.client.pause(5 * time.Second); err != nil {
+			return false, false, err
+		}
 		saved, settled, err := r.checkSettled()
 		if err != nil || settled {
 			return saved, settled, err
 		}
-		r.client.pause(55 * time.Second)
+		if err := r.client.pause(55 * time.Second); err != nil {
+			return false, false, err
+		}
 	}
 	return false, false, nil
 }

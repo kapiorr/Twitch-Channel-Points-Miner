@@ -32,3 +32,5 @@ checksum:
 # pushed and starts, so a release never exists without its image.
 release:
   draft: true
+  # A run that is repeated replaces the draft of the failed one.
+  replace_existing_draft: true

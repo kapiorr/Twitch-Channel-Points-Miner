@@ -322,3 +322,31 @@ func TestClient_LoadChannelPointsContextDisabledPoints(t *testing.T) {
 		})
 	}
 }
+
+func TestClient_LoadChannelPointsContext_noBalance(t *testing.T) {
+	for _, tc := range []struct{ name, answer, want string }{
+		{"an error in place of the account's part", `{"errors":[{"message":"service timeout"}],"data":{"community":{"channel":{"self":null}}}}`, "no balance for Streamer: service timeout"},
+		{"an error in place of the channel", `{"errors":[{"message":"service timeout"}],"data":{"community":{"channel":null},"currentUser":{"id":"1"}}}`, "no balance for Streamer: service timeout"},
+		{"the account's part missing", `{"data":{"community":{"channel":{"self":null}}}}`, "no balance for Streamer in Twitch's answer"},
+		{"the points missing", `{"data":{"community":{"channel":{"self":{"communityPoints":null},"communityPointsSettings":{"isEnabled":true}}}}}`, "no balance for Streamer in Twitch's answer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, fake := setup(t)
+			fake.twitch.answer("ChannelPointsContext", pointsVariables, ok(tc.answer))
+			streamer := newStreamer()
+			streamer.ChannelPoints = 1500
+
+			_, err := client.LoadChannelPointsContext(streamer)
+
+			if errorText(err) != tc.want {
+				t.Errorf("LoadChannelPointsContext error = %v, want %s", err, tc.want)
+			}
+			if errors.Is(err, ErrChannelNotFound) {
+				t.Error("the channel counts as not found, want it only unanswered")
+			}
+			if streamer.ChannelPoints != 1500 {
+				t.Errorf("streamer's points = %d, want them kept at 1500", streamer.ChannelPoints)
+			}
+		})
+	}
+}

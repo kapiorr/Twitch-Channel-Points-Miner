@@ -32,6 +32,9 @@ type fakeAnalyticsSink struct {
 	Snapshots []recordedSnapshot
 	Events    []recordedEvent
 	Bets      []prediction.SettledBet
+	Watching  [][]string
+	// OnWatching, when set, is called after each RecordWatching.
+	OnWatching func()
 }
 
 var _ AnalyticsSink = (*fakeAnalyticsSink)(nil)
@@ -58,6 +61,15 @@ func (f *fakeAnalyticsSink) RecordBet(bet prediction.SettledBet) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Bets = append(f.Bets, bet)
+}
+
+func (f *fakeAnalyticsSink) RecordWatching(streamers []string) {
+	f.mu.Lock()
+	f.Watching = append(f.Watching, streamers)
+	f.mu.Unlock()
+	if f.OnWatching != nil {
+		f.OnWatching()
+	}
 }
 
 // installAnalyticsSink installs a fresh sink for one test and removes it afterwards.

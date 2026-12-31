@@ -31,7 +31,7 @@ func (t *Client) GetSpadeURL(streamer *domain.Streamer) error {
 	}
 	resp, err := t.client.Do(mainReq)
 	if err != nil {
-		return err
+		return t.withoutAddress(err)
 	}
 	body, err := io.ReadAll(resp.Body)
 	resp.Body.Close()

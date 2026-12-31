@@ -162,7 +162,7 @@ func TestClient_RecoverStreak(t *testing.T) {
 
 		saved, err := client.RecoverStreak(newStreamer())
 
-		if want := `RewardList lookup failed for channel 123456: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
+		if want := `RewardList lookup failed: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 		if saved {
@@ -177,7 +177,7 @@ func TestClient_RecoverStreak(t *testing.T) {
 
 		_, err := client.RecoverStreak(newStreamer())
 
-		if want := `RewardList lookup failed for channel 123456: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
+		if want := `RewardList lookup failed: Post "https://gql.twitch.tv/gql": connection refused`; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 	})
@@ -189,7 +189,7 @@ func TestClient_RecoverStreak(t *testing.T) {
 
 		_, err := client.RecoverStreak(newStreamer())
 
-		if want := "RewardList response does not have data.channel.self for channel 123456"; errorText(err) != want {
+		if want := "RewardList response does not have data.channel.self"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 	})
@@ -201,7 +201,7 @@ func TestClient_RecoverStreak(t *testing.T) {
 
 		_, err := client.RecoverStreak(newStreamer())
 
-		if want := "RewardList response does not have missedStreams for channel 123456"; errorText(err) != want {
+		if want := "RewardList response does not have missedStreams"; errorText(err) != want {
 			t.Errorf("RecoverStreak error = %v, want %s", err, want)
 		}
 	})

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
+	"github.com/kWAYTV/twitch-points-miner/internal/prediction"
 )
 
 func TestClient_placePrediction(t *testing.T) {
@@ -74,9 +75,9 @@ func TestClient_placePrediction(t *testing.T) {
 		}
 	})
 
-	t.Run("a result after the bet failed", func(t *testing.T) {
+	t.Run("a result after the bet was refused", func(t *testing.T) {
 		h := betDue(t, world{streamers: []*domain.Streamer{bettor()}})
-		h.account.BetErr = errors.New("twitch said no")
+		h.account.BetErr = prediction.RefusedError{Err: errors.New("twitch said no")}
 		h.timers[0].fire()
 
 		h.receive(t, "predictions-user-v1.999", `{"type":"prediction-result","data":{"prediction":{"event_id":"ev-1","result":{"type":"WIN","points_won":75}}}}`)

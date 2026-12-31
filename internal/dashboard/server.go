@@ -14,10 +14,12 @@ type Server struct {
 	// files, when set, is where the page is read from on every request,
 	// instead of the copy built into the program.
 	files fs.FS
+	// hosts are the names of AllowHosts.
+	hosts map[string]struct{}
 }
 
 func NewServer(store *Store) *Server {
-	return &Server{store: store}
+	return &Server{store: store, hosts: make(map[string]struct{})}
 }
 
 // ServeWebFrom makes the server put the page together from files on every
@@ -34,7 +36,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
 	mux.HandleFunc("GET /api/streamer/{name}", s.handleStreamer)
 	mux.HandleFunc("GET /api/bets", s.handleBets)
-	return mux
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
+	return s.onlyKnownHosts(mux)
 }
 
 // Listen serves the dashboard on addr in the background. It fails when the

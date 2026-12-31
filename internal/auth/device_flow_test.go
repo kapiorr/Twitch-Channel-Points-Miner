@@ -103,7 +103,7 @@ func TestLogin_runDeviceFlow(t *testing.T) {
 
 	t.Run("the device endpoint dropping the connection", func(t *testing.T) {
 		f := setup(t)
-		f.twitch.Dropped["/oauth2/device"] = true
+		f.twitch.Drop("/oauth2/device")
 
 		err := f.login.runDeviceFlow()
 
@@ -115,14 +115,64 @@ func TestLogin_runDeviceFlow(t *testing.T) {
 
 	t.Run("the token endpoint dropping the connection", func(t *testing.T) {
 		f := setup(t)
-		f.twitch.Dropped["/oauth2/token"] = true
+		f.twitch.Device.Body = `{"device_code": "device-code-1", "user_code": "ABCD1234", "interval": 5, "expires_in": 12}`
+		f.twitch.Drop("/oauth2/token")
 
 		err := f.login.runDeviceFlow()
 
-		shape := regexp.MustCompile(`^Post "http://127\.0\.0\.1:\d+/oauth2/token": EOF$`)
-		if err == nil || !shape.MatchString(err.Error()) {
-			t.Errorf("error = %v, want it to match %s", err, shape)
+		checkError(t, err, "device code expired before authorization")
+		if got := len(f.twitch.TokenRequests()); got < 3 {
+			t.Errorf("token asked for %d times, want every 5 seconds until the code expires", got)
 		}
+	})
+
+	t.Run("an outage between two polls", func(t *testing.T) {
+		f := setup(t)
+		f.twitch.Tokens = []answer{{Status: http.StatusBadGateway, Body: "<html>"}}
+		f.twitch.Grant("new-token")
+
+		if err := f.login.runDeviceFlow(); err != nil {
+			t.Fatalf("runDeviceFlow: %v", err)
+		}
+
+		f.checkToken(t, "new-token")
+		f.checkDeviceFlow(t, 1, 2)
+	})
+
+	for _, reason := range []string{"access_denied", "invalid device code", "expired_token"} {
+		t.Run("a login Twitch turned down with "+reason, func(t *testing.T) {
+			f := setup(t)
+			f.twitch.Tokens = []answer{{Status: http.StatusBadRequest, Body: `{"status": 400, "message": "` + reason + `"}`}}
+
+			err := f.login.runDeviceFlow()
+
+			checkError(t, err, "Twitch refused the login: "+reason)
+			f.checkDeviceFlow(t, 1, 1)
+		})
+	}
+
+	t.Run("no interval between polls given", func(t *testing.T) {
+		f := setup(t)
+		f.twitch.Device.Body = `{"device_code": "device-code-1", "user_code": "ABCD1234", "interval": 0, "expires_in": 1800}`
+		f.twitch.Grant("new-token")
+
+		if err := f.login.runDeviceFlow(); err != nil {
+			t.Fatalf("runDeviceFlow: %v", err)
+		}
+
+		if want := []time.Duration{5 * time.Second}; !reflect.DeepEqual(f.clock.Slept, want) {
+			t.Errorf("slept %v, want %v", f.clock.Slept, want)
+		}
+	})
+
+	t.Run("the session ending while it waits", func(t *testing.T) {
+		f := setup(t)
+		f.clock.Stops = true
+
+		err := f.login.runDeviceFlow()
+
+		checkError(t, err, "stopped while waiting for the login")
+		f.checkDeviceFlow(t, 1, 0)
 	})
 
 	t.Run("a grant with no access token", func(t *testing.T) {

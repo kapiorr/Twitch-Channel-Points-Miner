@@ -1,11 +1,5 @@
 package dashboard
 
-import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-)
-
 // RecordPoint appends a balance sample for a streamer.
 func (s *Store) RecordPoint(streamer string, points, delta int, reason string) {
 	name := cleanName(streamer)
@@ -44,17 +38,4 @@ func (s *Store) recordLocked(name string, points, delta int, reason string) *str
 	st.last, st.hasLast = p, true
 	s.appendLine(name+pointsSuffix, p)
 	return st
-}
-
-func (s *Store) appendLine(file string, v interface{}) {
-	line, err := json.Marshal(v)
-	if err != nil {
-		return
-	}
-	f, err := os.OpenFile(filepath.Join(s.dir, file), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if err != nil {
-		return
-	}
-	_, _ = f.Write(append(line, '\n'))
-	_ = f.Close()
 }

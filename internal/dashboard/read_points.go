@@ -9,7 +9,7 @@ import (
 // Points loads a streamer's samples with T >= since. prev is the last sample
 // before since (nil if none), so a chart can start from a known balance.
 func (s *Store) Points(name string, since int64) (points []Point, prev *Point, err error) {
-	err = readLines(filepath.Join(s.dir, name+pointsSuffix), func(line []byte) {
+	err = linesSince(filepath.Join(s.dir, name+pointsSuffix), since, func(line []byte) {
 		p, ok := parsePoint(line)
 		if !ok {
 			return

@@ -53,7 +53,7 @@ func TestMiner_resolveGameName(t *testing.T) {
 	})
 
 	t.Run("no game known, before login", func(t *testing.T) {
-		m := New(Options{ShowGame: true})
+		m := New(Options{ShowGame: true}, nil)
 		alice := onlineStreamer("alice", "1", "")
 
 		if got := m.resolveGameName(alice); got != "" {

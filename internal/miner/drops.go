@@ -13,5 +13,11 @@ func (m *Miner) shouldClaimDrops(streamers []*domain.Streamer) bool {
 			return true
 		}
 	}
+	// Those still being looked up will want it once they are found.
+	for _, missing := range m.late {
+		if m.StreamerOverrides[domain.LoginKey(missing.name)].ClaimDrops {
+			return true
+		}
+	}
 	return false
 }

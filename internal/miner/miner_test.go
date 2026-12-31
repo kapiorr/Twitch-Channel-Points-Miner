@@ -16,7 +16,7 @@ func TestNew(t *testing.T) {
 			Username:          "account",
 			StreamerSettings:  domain.StreamerSettings{WatchStreak: true, IRCMode: domain.IRCModeNever},
 			StreamerOverrides: overrides,
-		})
+		}, nil)
 
 		type public struct {
 			Username          string
@@ -32,7 +32,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("@ in the nickname turned off", func(t *testing.T) {
-		m := New(Options{DisableAtInNickname: true})
+		m := New(Options{DisableAtInNickname: true}, nil)
 
 		if !m.disableAtInNickname {
 			t.Errorf("disableAtInNickname = false, want true")
@@ -40,7 +40,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("no options set", func(t *testing.T) {
-		m := New(Options{})
+		m := New(Options{}, nil)
 
 		if m.StreamerSettings.IRCMode != domain.IRCModeOnline {
 			t.Errorf("StreamerSettings.IRCMode = %q, want %q", m.StreamerSettings.IRCMode, domain.IRCModeOnline)
@@ -58,7 +58,7 @@ func TestMiner_now(t *testing.T) {
 	})
 
 	t.Run("no clock given", func(t *testing.T) {
-		m := New(Options{})
+		m := New(Options{}, nil)
 		before := time.Now()
 
 		got := m.now()
@@ -71,7 +71,7 @@ func TestMiner_now(t *testing.T) {
 
 func TestMiner_chatToken(t *testing.T) {
 	t.Run("before login", func(t *testing.T) {
-		m := New(Options{})
+		m := New(Options{}, nil)
 
 		if got := m.chatToken(); got != "" {
 			t.Errorf("chatToken() = %q, want none", got)
@@ -122,7 +122,7 @@ func TestMiner_filterExcludedTargets(t *testing.T) {
 
 func TestNew_humanize(t *testing.T) {
 	t.Run("humanize on", func(t *testing.T) {
-		miner := New(Options{Username: "me", Humanize: true})
+		miner := New(Options{Username: "me", Humanize: true}, nil)
 
 		if miner.human == nil {
 			t.Errorf("timings are exact, want them varied")
@@ -130,7 +130,7 @@ func TestNew_humanize(t *testing.T) {
 	})
 
 	t.Run("humanize off", func(t *testing.T) {
-		miner := New(Options{Username: "me"})
+		miner := New(Options{Username: "me"}, nil)
 
 		if miner.human != nil {
 			t.Errorf("timings are varied, want them exact")

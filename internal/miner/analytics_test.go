@@ -119,7 +119,7 @@ func TestMiner_analyticsSnapshotter(t *testing.T) {
 		stop := make(chan struct{})
 		close(stop)
 
-		h.miner.analyticsSnapshotter([]*domain.Streamer{alice}, stop)
+		h.miner.analyticsSnapshotter(mining(alice), stop)
 
 		want := []recordedSnapshot{{Streamer: "alice", Points: 100, Online: true}}
 		if !reflect.DeepEqual(sink.Snapshots, want) {

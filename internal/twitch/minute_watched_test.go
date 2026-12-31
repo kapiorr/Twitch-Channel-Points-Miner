@@ -3,6 +3,7 @@ package twitch
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/kWAYTV/twitch-points-miner/internal/domain"
 )
@@ -28,6 +29,9 @@ const (
 	minuteWatchedEvents = `[{"event":"minute-watched","properties":{"broadcast_id":"broadcast-1","channel":"streamer","channel_id":"123456","game":"Tanks","game_id":"game-1","live":true,"player":"site","user_id":"user-id"}}]`
 )
 
+// allSegments are the addresses of the segments in mediaPlaylistBody.
+var allSegments = []string{"https://video.example/media/one.ts", "https://video.example/media/two.ts", "https://video.example/media/three.ts"}
+
 // serveLiveStream makes the fake serve everything one watched minute of
 // "streamer" asks for: stream info, a playback token, a master playlist of two
 // variants, the media playlist of three segments, the segments and spade.
@@ -40,14 +44,6 @@ func serveLiveStream(twitch *fakeTwitch) {
 	twitch.serve(secondSegment, code(200, ""))
 	twitch.serve(newestSegment, code(200, ""))
 	twitch.serve(spadeTrack, code(204, ""))
-}
-
-// allSegments are the segments of mediaPlaylistBody, in the order a player
-// fetches them.
-var allSegments = []string{
-	"https://video.example/media/one.ts",
-	"https://video.example/media/two.ts",
-	"https://video.example/media/three.ts",
 }
 
 // newWatchedStreamer is newStreamer with its spade URL already known.
@@ -246,4 +242,44 @@ func TestClient_SendMinuteWatched(t *testing.T) {
 			t.Errorf("logged %q, want %q", fake.logger.Lines, wantLines)
 		}
 	})
+}
+
+func TestClient_SendMinuteWatched_failedReports(t *testing.T) {
+	t.Run("a failed report is no watched time", func(t *testing.T) {
+		client, fake := setup(t)
+		serveLiveStream(fake.twitch)
+		streamer := newWatchedStreamer()
+		_ = client.SendMinuteWatched(streamer)
+		time.Sleep(time.Millisecond)
+		fake.twitch.serve(spadeTrack, code(500, "nope"))
+
+		_ = client.SendMinuteWatched(streamer)
+
+		if streamer.Stream.MinuteWatched != 0 {
+			t.Errorf("minutes watched = %v, want 0", streamer.Stream.MinuteWatched)
+		}
+	})
+
+	for _, tc := range []struct {
+		name     string
+		failures int
+		want     string
+	}{
+		{"the first failure keeps the spade URL", 0, "https://spade.example/track"},
+		{"the second one looks it up again next time", 1, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, fake := setup(t)
+			serveLiveStream(fake.twitch)
+			fake.twitch.serve(spadeTrack, code(500, "nope"))
+			streamer := newWatchedStreamer()
+			streamer.WatchFailureCount = tc.failures
+
+			_ = client.SendMinuteWatched(streamer)
+
+			if got := streamer.Stream.SpadeURL; got != tc.want {
+				t.Errorf("spade URL = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }

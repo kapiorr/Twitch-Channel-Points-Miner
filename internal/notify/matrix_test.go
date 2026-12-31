@@ -38,7 +38,9 @@ func setupMatrix(t *testing.T, eventNames ...string) (*MatrixNotifier, *notifyte
 	matrix := notifytest.NewFakeMatrix(t)
 	log := &fakeLog{}
 	settings := MatrixSettings{Homeserver: matrix.URL, AccessToken: matrix.Token, RoomID: matrix.RoomID, Events: eventNames}
-	return newMatrixNotifier(settings, numberedTxnIDs(), log.Printf), matrix, log
+	notifier := newMatrixNotifier(settings, numberedTxnIDs(), log.Printf)
+	withoutWaits(notifier.delivery)
+	return notifier, matrix, log
 }
 
 func TestNewMatrixNotifier(t *testing.T) {

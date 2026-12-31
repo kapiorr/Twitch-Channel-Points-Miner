@@ -24,6 +24,9 @@ type watchCandidate struct {
 func (m *Miner) watchCandidates(streamers []*domain.Streamer, now time.Time) []watchCandidate {
 	candidates := make([]watchCandidate, 0, len(streamers))
 	for idx, s := range streamers {
+		if m.stopped() {
+			break
+		}
 		if s == nil || !s.IsOnline {
 			continue
 		}
