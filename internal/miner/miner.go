@@ -87,8 +87,8 @@ type Options struct {
 	ShowGame            bool
 	WatchQueueLogging   bool
 	ShowDropsProgress   bool
-	// DropsWatchAlone watches a stream with drops still to earn on its own:
-	// a second stream watched beside it keeps the drops from progressing.
+	// DropsWatchAlone watches a stream with drops still to earn on its own.
+	// Off by default: Twitch counts drop minutes beside a second stream too.
 	DropsWatchAlone bool
 	// Humanize varies timings the way a viewer's vary.
 	Humanize bool

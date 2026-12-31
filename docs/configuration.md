@@ -64,7 +64,7 @@ Explained in [streamers and watching](streamers.md#what-is-claimed).
 | Key | Default | Meaning |
 |---|---|---|
 | `claim_drops` | `true` | Claim drops from the inventory at startup and every 30 minutes. |
-| `drops_watch_alone` | `true` | When a watched stream has drops that can still gain minutes, watch only that stream: with a second stream watched beside it, Twitch barely moves the drops on. Both slots are used again once the drops are watched in full, claimed or over, and while the other pick still has its watch streak to earn (a few minutes), so no streak is lost. |
+| `drops_watch_alone` | `false` | When a watched stream has drops that can still gain minutes, watch only that stream. Usually not needed: Twitch counts drop minutes with a second stream watched beside it too. Both slots are used again once the drops are watched in full, claimed or over, and while the other pick still has its watch streak to earn (a few minutes), so no streak is lost. |
 | `claim_moments` | `true` | Claim Twitch Moments. |
 | `follow_raid` | `true` | Join raids. |
 | `community_goals` | `false` | Contribute points to community goals. |

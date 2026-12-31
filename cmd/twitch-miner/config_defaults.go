@@ -12,7 +12,7 @@ func defaultConfig() map[string]interface{} {
 		"show_seconds":        false,
 		"show_username":       false,
 		"claim_drops":         true,
-		"drops_watch_alone":   true,
+		"drops_watch_alone":   false,
 		"claim_moments":       true,
 		"make_predictions":    true,
 		"follow_raid":         true,

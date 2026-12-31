@@ -11,7 +11,7 @@
   "game_exclude": [],
 
   "claim_drops": true,
-  "drops_watch_alone": true,
+  "drops_watch_alone": false,
   "claim_moments": true,
   "follow_raid": true,
   "community_goals": false,

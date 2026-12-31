@@ -112,7 +112,7 @@ const olderConfigConverted = `{
   "game_exclude": [],
 
   "claim_drops": true,
-  "drops_watch_alone": true,
+  "drops_watch_alone": false,
   "claim_moments": true,
   "follow_raid": true,
   "community_goals": false,
@@ -191,7 +191,6 @@ func TestLoadOrCreateConfig_olderVersion(t *testing.T) {
 			Debug:            debugFull,
 			ShowWatchQueue:   true,
 			ClaimDrops:       true,
-			DropsWatchAlone:  true,
 			ClaimMoments:     true,
 			FollowRaid:       true,
 			Emojis:           true,
